@@ -27,6 +27,8 @@ jobs:
           mkdir -p public/app
           rm -f public/app/Euganeo-*.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk "public/app/Euganeo-${GITHUB_RUN_NUMBER}.apk"
+          # Stesso file con un nome fisso, per un link che non cambia mai (git tiene una sola copia).
+          cp "public/app/Euganeo-${GITHUB_RUN_NUMBER}.apk" public/app/Euganeo.apk
           printf '{"build":%s,"apk":"Euganeo-%s.apk"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" > public/app/version.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
