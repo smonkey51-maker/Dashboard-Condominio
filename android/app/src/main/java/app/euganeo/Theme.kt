@@ -1,29 +1,41 @@
 package app.euganeo
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val Light = lightColorScheme(
-    background = Color(0xFFF5F2EC), onBackground = Color(0xFF1E211F),
-    surface = Color(0xFFF5F2EC), onSurface = Color(0xFF1E211F),
-    surfaceVariant = Color(0xFFE9E5DC), onSurfaceVariant = Color(0xFF4F544F),
-    primary = Color(0xFF0F3D34), onPrimary = Color(0xFFF5F2EC),
-    outline = Color(0xFF737872), error = Color(0xFFB3261E),
-)
+/** Stessa palette del sito: avorio, verde bosco, salvia e terracotta. */
+object Palette {
+    val Background = Color(0xFFF5F2EC)
+    val Ink = Color(0xFF1E2B26)
+    val Muted = Color(0xFF5B6F66)
+    val Primary = Color(0xFF18372F)
+    val Band = Color(0xFF0F3D34)
+    val Card = Color(0xFFFFFCF8)
+    val Rule = Color(0xFFDDD7CC)
+    val Outline = Color(0xFFBDB6A8)
+    val Sage = Color(0xFF73877D)
+    val SageContainer = Color(0xFFE8EDE9)
+    val Terracotta = Color(0xFF8F4F34)
+    val TerracottaContainer = Color(0xFFF4E3DA)
+    val OnTerracottaContainer = Color(0xFF5E331F)
+    val Accent = Color(0xFFC48C70)
+    val ChipNeutral = Color(0xFFE9E3D8)
+    val ChipDone = Color(0xFFE1E9E4)
+    val Error = Color(0xFFA63A2B)
+    val Dot = Color(0xFF28B382)
+}
 
-private val Dark = darkColorScheme(
-    background = Color(0xFF121714), onBackground = Color(0xFFE8E6E0),
-    surface = Color(0xFF121714), onSurface = Color(0xFFE8E6E0),
-    surfaceVariant = Color(0xFF1D2420), onSurfaceVariant = Color(0xFFAEB4AE),
-    primary = Color(0xFF8CC9B6), onPrimary = Color(0xFF0B1A15),
-    outline = Color(0xFF879088), error = Color(0xFFFF8A7A),
+private val Light = lightColorScheme(
+    background = Palette.Background, onBackground = Palette.Ink,
+    surface = Palette.Background, onSurface = Palette.Ink,
+    surfaceVariant = Palette.SageContainer, onSurfaceVariant = Palette.Muted,
+    primary = Palette.Primary, onPrimary = Palette.Card,
+    outline = Palette.Outline, error = Palette.Error,
 )
 
 @Composable
 fun EuganeoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    MaterialTheme(colorScheme = Light, content = content)
 }

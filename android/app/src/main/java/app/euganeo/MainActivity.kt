@@ -9,10 +9,25 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,11 +40,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -60,6 +72,21 @@ private val TZ = ZoneId.of("Europe/Rome")
 private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ITALIAN).withZone(TZ)
 private val HOUR = DateTimeFormatter.ofPattern("HH:mm", Locale.ITALIAN).withZone(TZ)
 private val STAMP = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ITALIAN).withZone(TZ)
+private val SHORT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ITALIAN).withZone(TZ)
+
+fun short(i: Instant?): String = if (i == null) "" else SHORT.format(i)
+
+/** Come sul sito: "oggi, 21:33", "ieri, 18:02", altrimenti giorno e ora. */
+fun syncLabel(i: Instant?): String {
+    if (i == null) return "mai"
+    val d = i.atZone(TZ).toLocalDate()
+    val today = java.time.LocalDate.now(TZ)
+    return when (d) {
+        today -> "oggi, ${HOUR.format(i)}"
+        today.minusDays(1) -> "ieri, ${HOUR.format(i)}"
+        else -> STAMP.format(i)
+    }
+}
 
 fun day(i: Instant?, withTime: Boolean = false): String =
     if (i == null) "Data da verificare" else DAY.format(i) + if (withTime) " · ore ${HOUR.format(i)}" else ""
@@ -70,7 +97,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingCode = codeOf(intent)
-        setContent { EuganeoTheme { Surface(Modifier.fillMaxSize().safeDrawingPadding()) { Root(pendingCode) { pendingCode = null } } } }
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode) { pendingCode = null } } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -139,7 +167,7 @@ private fun Root(code: String?, consumeCode: () -> Unit) {
 private fun SetupScreen(onDone: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val parsed = Api.normalizeSite(text)
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Center) {
         Text("Euganeo Casa", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.padding(8.dp))
         Text("Scrivi l’indirizzo del sito della dashboard. Lo stesso indirizzo serve per accedere e per gli aggiornamenti.")
@@ -156,7 +184,7 @@ private fun SetupScreen(onDone: (String) -> Unit) {
 
 @Composable
 private fun LoginScreen(site: String, busy: Boolean, onStart: () -> Unit, onChangeSite: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Center) {
         Text("Euganeo Casa", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.padding(8.dp))
         Text("Pagamenti, assemblee e documenti del condominio. L’accesso si fa con il tuo account Google, nel browser.")
@@ -166,7 +194,21 @@ private fun LoginScreen(site: String, busy: Boolean, onStart: () -> Unit, onChan
     }
 }
 
-private enum class Tab(val label: String) { Home("Home"), Payments("Pagamenti"), Meetings("Assemblee"), Comms("Messaggi"), Docs("Documenti") }
+private enum class Tab(val bar: BarItem) {
+    Home(BarItem("Panoramica", R.drawable.ic_home, R.drawable.ic_home_filled)),
+    Payments(BarItem("Pagamenti", R.drawable.ic_coin)),
+    Meetings(BarItem("Assemblee", R.drawable.ic_users)),
+    Docs(BarItem("Documenti", R.drawable.ic_file)),
+    Comms(BarItem("Comunicazioni", R.drawable.ic_bell)),
+}
+
+private fun kindOf(label: String) = when (label) {
+    "Pagamento" -> Kind.PaymentSend
+    "Assemblea", "Evento" -> Kind.Meeting
+    "Documento" -> Kind.Document
+    "Manutenzione" -> Kind.Maintenance
+    else -> Kind.Notice
+}
 
 @Composable
 private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
@@ -227,42 +269,65 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
-        update?.let { u ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Disponibile la build ${u.build}", Modifier.padding(top = 12.dp))
-                TextButton({ if (Updater.canInstall(context)) install(u) else Updater.askInstallPermission(context) }, Modifier.heightIn(min = 48.dp), enabled = !updating) {
-                    Text(if (updating) "Scarico…" else if (Updater.canInstall(context)) "Aggiorna" else "Consenti e aggiorna")
-                }
-            }
-        }
+    Column(Modifier.fillMaxSize().background(Palette.Background)) {
         Column(Modifier.weight(1f)) {
             val dash = data
             when {
-                dash == null && loading -> Text("Caricamento…", Modifier.padding(24.dp))
-                dash == null -> Column(Modifier.padding(24.dp)) {
-                    Text(error ?: "Nessun dato")
-                    TextButton({ load() }, Modifier.heightIn(min = 48.dp)) { Text("Riprova") }
-                    TextButton(onLogout, Modifier.heightIn(min = 48.dp)) { Text("Esci") }
+                dash == null && loading -> { StatusStrip(); Text("Caricamento…", Modifier.padding(24.dp), color = Palette.Muted) }
+                dash == null -> Column {
+                    StatusStrip()
+                    Column(Modifier.padding(24.dp)) {
+                        Text(error ?: "Nessun dato", color = Palette.Ink)
+                        TextButton({ load() }, Modifier.heightIn(min = 48.dp)) { Text("Riprova") }
+                        TextButton(onLogout, Modifier.heightIn(min = 48.dp)) { Text("Esci") }
+                    }
                 }
                 else -> when (tab) {
                     Tab.Home -> HomeTab(dash, site, loading, error, onOpen = { detail = it }, onGo = { tab = it }, onSync = { load(true) }, onLogout = onLogout, onNext = { ref ->
                         (dash.payments + dash.meetings).firstOrNull { it.ref == ref }?.let { detail = it }
                     })
-                    Tab.Payments -> ListTab("Pagamenti", dash.payments, "Nessun pagamento trovato.", { detail = it }) { e -> listOfNotNull(e.amount, e.due?.let { "scade il ${day(it)}" }, e.label).joinToString(" · ") }
-                    Tab.Meetings -> ListTab("Assemblee", dash.meetings, "Nessuna assemblea trovata.", { detail = it }) { e ->
-                        listOfNotNull(if (e.whenKnown) day(e.due, e.hasTime) else "Data da verificare", e.location).joinToString(" · ")
+                    Tab.Payments -> ListTab("Pagamenti", dash.payments, "Nessun pagamento trovato.", { detail = it }, iban = dash.iban) { e, onClick ->
+                        ListRow(
+                            Kind.Payment, e.title, e.due?.let { "Scadenza ${short(it)}" }, onClick, chip = e.label.ifBlank { null }, side = e.amount,
+                            muted = e.label == "Scadenza superata" || e.section == "storico",
+                        )
                     }
-                    Tab.Comms -> ListTab("Comunicazioni", dash.communications, "Nessuna comunicazione ricevuta.", { detail = it }) { e -> listOfNotNull(e.label, e.date?.let { day(it) }).joinToString(" · ") }
-                    Tab.Docs -> ListTab("Documenti", dash.documents, "Nessun documento trovato.", { detail = it }) { e -> listOfNotNull(e.label, e.date?.let { day(it) }).joinToString(" · ") }
+                    Tab.Meetings -> ListTab("Assemblee", dash.meetings, "Nessuna assemblea trovata.", { detail = it }) { e, onClick ->
+                        val whenText = if (e.whenKnown) day(e.due, e.hasTime) else "Data da verificare · email del ${short(e.date)}"
+                        ListRow(Kind.Meeting, e.title, listOfNotNull(whenText, e.location).joinToString(" · "), onClick, muted = e.past)
+                    }
+                    Tab.Docs -> ListTab("Documenti", dash.documents, "Nessun documento trovato.", { detail = it }) { e, onClick ->
+                        val n = e.attachments.size
+                        ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", onClick, side = if (n > 0) "$n allegat${if (n == 1) "o" else "i"}" else null)
+                    }
+                    Tab.Comms -> ListTab("Comunicazioni", dash.communications, "Nessuna comunicazione ricevuta.", { detail = it }) { e, onClick ->
+                        ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", onClick)
+                    }
                 }
             }
         }
-        NavigationBar {
-            Tab.entries.forEach { t ->
-                NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = {}, label = { Text(t.label, maxLines = 1) }, alwaysShowLabel = true)
+        update?.let { u ->
+            Row(
+                Modifier.fillMaxWidth().background(Palette.Primary).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Disponibile la build ${u.build}", color = Palette.Card, fontSize = 14.sp)
+                TextButton({ if (Updater.canInstall(context)) install(u) else Updater.askInstallPermission(context) }, Modifier.heightIn(min = 48.dp), enabled = !updating) {
+                    Text(if (updating) "Scarico…" else if (Updater.canInstall(context)) "Aggiorna" else "Consenti e aggiorna", color = Palette.Card, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
+        BottomBar(Tab.entries.map { it.bar }, tab.ordinal) { tab = Tab.entries[it] }
+    }
+}
+
+@Composable
+private fun Notice(text: String, error: Boolean = false, action: (@Composable () -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (error) Color(0xFFF7DDD6) else Palette.ChipDone).padding(16.dp),
+    ) {
+        Text(text, fontSize = 14.sp, color = if (error) Color(0xFF6B1F14) else Palette.Primary)
+        action?.invoke()
     }
 }
 
@@ -272,80 +337,120 @@ private fun HomeTab(
     onSync: () -> Unit, onLogout: () -> Unit, onNext: (String) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Palette.Background)) {
         item {
-            Text("Euganeo Casa", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-            Text("Condominio Euganeo", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (d.needsReconnect || !d.syncOk || !d.connected) item {
-            Column {
-                Text(
-                    when {
-                        !d.connected -> "Gmail e Calendar non sono ancora collegati."
-                        d.needsReconnect -> "L’autorizzazione Google è scaduta: ricollega l’account."
-                        else -> "Ultima sincronizzazione non riuscita${d.syncError?.let { " ($it)" } ?: ""}."
-                    }, color = MaterialTheme.colorScheme.error,
-                )
-                TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$site/api/google/connect"))) }, Modifier.heightIn(min = 48.dp)) { Text("Collega Google dal sito") }
-            }
+            HomeBand(
+                if (loading) "Aggiorno…" else "Ultimo aggiornamento: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync, onLogout = onLogout,
+            )
         }
         item {
-            val n = d.next
-            if (n == null) Text("Nessuna azione in sospeso.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else Column(Modifier.fillMaxWidth().clickable { onNext(n.ref) }.padding(vertical = 4.dp)) {
-                Text(if (n.kind == "payment") "Prossima scadenza" else "Prossima assemblea", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(n.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                n.amount?.let { Text("Importo: $it") }
-                Text(if (n.kind == "payment" && n.`when` == null) "Scadenza da verificare" else day(n.`when`, n.hasTime))
-                n.location?.let { Text(it) }
-            }
-        }
-        item { HorizontalDivider() }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CountRow("Documenti", d.documents.size) { onGo(Tab.Docs) }
-                CountRow("Comunicazioni", d.communications.size) { onGo(Tab.Comms) }
-                CountRow("Assemblee in programma", d.meetings.count { !it.past }) { onGo(Tab.Meetings) }
-            }
-        }
-        item { HorizontalDivider() }
-        item { Text("Ultime comunicazioni", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        items(d.communications.take(3)) { Row(it, { onOpen(it) }) { listOfNotNull(it.label, it.date?.let { x -> day(x) }).joinToString(" · ") } }
-        if (d.communications.isEmpty()) item { Text("Nessuna comunicazione ricevuta.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        item {
-            Column {
-                Text("Ultimo aggiornamento: ${d.syncedAt?.let { STAMP.format(it) } ?: "mai"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                OutlinedButton(onSync, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !loading) { Text(if (loading) "Aggiorno…" else "Aggiorna ora") }
-                TextButton(onLogout, Modifier.heightIn(min = 48.dp)) { Text("Esci") }
-                Text("Versione ${Updater.installedName(context)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Column(
+                Modifier.fillParentMaxWidth().offset(y = (-28).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Palette.Background)
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (d.needsReconnect || !d.syncOk || !d.connected) {
+                    Notice(
+                        when {
+                            !d.connected -> "Gmail e Calendar non sono ancora collegati."
+                            d.needsReconnect -> "L’autorizzazione Google è scaduta: ricollega l’account."
+                            else -> "Ultima sincronizzazione non riuscita${d.syncError?.let { " ($it)" } ?: ""}."
+                        }, error = true,
+                    ) {
+                        TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$site/api/google/connect"))) }, Modifier.heightIn(min = 48.dp)) { Text("Collega Google dal sito") }
+                    }
+                }
+                error?.let { Notice(it, error = true) }
+                PriorityCard(d, onNext)
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Tile(R.drawable.ic_file, d.documents.size, "Documenti", { onGo(Tab.Docs) }, Modifier.weight(1f).fillMaxHeight())
+                    Tile(R.drawable.ic_bell, d.communications.size, "Comunicazioni", { onGo(Tab.Comms) }, Modifier.weight(1f).fillMaxHeight())
+                    Tile(R.drawable.ic_users, d.meetings.count { !it.past }, "Assemblee in programma", { onGo(Tab.Meetings) }, Modifier.weight(1f).fillMaxHeight())
+                }
+                Spacer(Modifier.height(10.dp))
+                BlockHead("Ultime comunicazioni", "Tutte →") { onGo(Tab.Comms) }
+                if (d.communications.isEmpty()) Text("Nessuna comunicazione ricevuta.", color = Palette.Muted)
+                else RowsCard {
+                    d.communications.take(3).forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
+                    }
+                }
+                Text("Versione ${Updater.installedName(context)}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
             }
         }
     }
 }
 
 @Composable
-private fun CountRow(label: String, count: Int, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, Modifier.padding(vertical = 12.dp))
-        Text(count.toString(), Modifier.padding(vertical = 12.dp), fontWeight = FontWeight.SemiBold)
+private fun PriorityCard(d: Dashboard, onNext: (String) -> Unit) {
+    val n = d.next
+    if (n == null) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text("Prossima azione", fontSize = 13.5.sp, color = Palette.Muted)
+            Text("Nessuna azione in sospeso", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+            Text("Quando arriva una scadenza o una convocazione la trovi qui.", fontSize = 14.sp, color = Palette.Ink)
+        }
+        return
+    }
+    val payment = n.kind == "payment"
+    val chip = if (payment) (if (d.payments.firstOrNull { it.ref == n.ref }?.label == "Da verificare") "Da verificare" else "In arrivo") else "In programma"
+    Card(Modifier.clickable { onNext(n.ref) }) {
+        Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(start = 18.dp, top = 18.dp, bottom = 22.dp, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                IconTile(if (payment) Kind.Payment else Kind.Meeting, 44.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (payment) "Prossima scadenza" else "Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted, modifier = Modifier.padding(end = 96.dp))
+                    Text(n.title, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                    Text(
+                        if (payment) "Pagamento${n.amount?.let { " · Importo: $it" } ?: ""}" else "Assemblea${n.location?.let { " · $it" } ?: ""}",
+                        fontSize = 14.sp, color = Palette.Ink,
+                    )
+                    Text(
+                        if (payment) (n.`when`?.let { "Scade il ${day(it)}" } ?: "Scadenza da verificare") else day(n.`when`, n.hasTime),
+                        fontSize = 14.sp, color = Palette.Muted,
+                    )
+                }
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 18.dp)) { Chip(chip) }
+            Ico(R.drawable.ic_chevron, Palette.Sage, 20.dp, Modifier.align(Alignment.CenterEnd).padding(end = 14.dp))
+            n.progress?.let { p ->
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xFFE9E3D8))) {
+                    Box(Modifier.fillMaxWidth(p.coerceIn(0, 100) / 100f).height(4.dp).background(Palette.Accent))
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Row(e: Entry, onClick: () -> Unit, meta: () -> String) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 6.dp)) {
-        Text(e.title, fontWeight = FontWeight.SemiBold)
-        Text(meta(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (Entry) -> Unit, meta: (Entry) -> String) {
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
-        if (list.isEmpty()) item { Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(list, key = { it.ref }) { Row(it, { onOpen(it) }) { meta(it) } }
+private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (Entry) -> Unit, iban: String? = null, row: @Composable (Entry, () -> Unit) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(Modifier.fillMaxSize()) {
+        StatusStrip()
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { Text(title, fontSize = 32.sp, lineHeight = 36.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, color = Palette.Primary) }
+            if (!iban.isNullOrBlank()) item {
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(iban, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = Palette.Ink, modifier = Modifier.weight(1f))
+                        OutlinedButton({
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban))
+                            toast(context, "IBAN copiato")
+                        }, Modifier.heightIn(min = 44.dp)) { Text("Copia") }
+                    }
+                }
+            }
+            if (list.isEmpty()) item { Text(empty, color = Palette.Muted) }
+            else item {
+                RowsCard {
+                    list.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        row(e) { onOpen(e) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -367,32 +472,45 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit) 
         }
     }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { TextButton(onBack, Modifier.heightIn(min = 48.dp)) { Text("Indietro") } }
-        item { Text(e.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(e.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                e.amount?.let { Text("Importo: $it") }
-                if (e.section.isNotEmpty()) Text(if (e.due == null) "Scadenza da verificare" else "Scade il ${day(e.due)}")
-                else e.date?.let { Text("Ricevuta il ${day(it)}") }
-                e.location?.let { Text(it) }
-                e.sender?.let { Text("Da: $it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-        }
-        e.summary?.let { item { Text(it) } }
-        if (e.amount != null && iban != null) item {
-            OutlinedButton({
-                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban))
-                toast(context, "IBAN copiato")
-            }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copia l’IBAN del condominio") }
-        }
-        items(e.attachments) { a ->
-            OutlinedButton({ open(a) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (busy) "Scarico…" else "Apri ${a.filename}") }
-        }
-        e.sourceUrl?.let { url ->
+    Column(Modifier.fillMaxSize().background(Palette.Background)) {
+        StatusStrip()
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
-                TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.heightIn(min = 48.dp)) { Text("Apri l’originale") }
+                Row(Modifier.heightIn(min = 44.dp).clickable(onClick = onBack), verticalAlignment = Alignment.CenterVertically) {
+                    Ico(R.drawable.ic_back, Palette.Primary, 20.dp)
+                    Text("Indietro", color = Palette.Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                    IconTile(if (e.amount != null || e.section.isNotEmpty()) Kind.Payment else kindOf(e.label), 44.dp)
+                    Text(e.title, fontSize = 26.sp, lineHeight = 30.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, color = Palette.Primary, modifier = Modifier.weight(1f))
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (e.label.isNotBlank()) Chip(e.label)
+                    e.amount?.let { Text("Importo: $it", color = Palette.Ink, fontSize = 15.sp) }
+                    if (e.section.isNotEmpty()) Text(if (e.due == null) "Scadenza da verificare" else "Scade il ${day(e.due)}", color = Palette.Ink, fontSize = 15.sp)
+                    else e.date?.let { Text("Ricevuta il ${day(it)}", color = Palette.Ink, fontSize = 15.sp) }
+                    e.location?.let { Text(it, color = Palette.Ink, fontSize = 15.sp) }
+                    e.sender?.let { Text("Da: $it", color = Palette.Muted, fontSize = 14.sp) }
+                }
+            }
+            e.summary?.let { s -> item { Card { Text(s, Modifier.padding(16.dp), color = Palette.Muted, fontSize = 15.sp, lineHeight = 22.sp) } } }
+            if (e.amount != null && iban != null) item {
+                OutlinedButton({
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban))
+                    toast(context, "IBAN copiato")
+                }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copia l’IBAN del condominio") }
+            }
+            items(e.attachments) { a ->
+                Button({ open(a) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (busy) "Scarico…" else "Apri ${a.filename}") }
+            }
+            e.sourceUrl?.let { url ->
+                item {
+                    TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.heightIn(min = 48.dp)) { Text("Apri l’originale") }
+                }
             }
         }
     }
