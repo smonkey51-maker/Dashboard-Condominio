@@ -50,6 +50,16 @@ L'account da usare è uno solo (`nic.forcolin@gmail.com`): serve sia per entrare
 
 Apri l'indirizzo Vercel dal telefono, premi **Accedi con Google** e scegli il tuo account (deve corrispondere a una delle email autorizzate), poi premi **Collega Google** (un solo consenso per Gmail e Calendar) per attivare la sincronizzazione. Da quel momento la sincronizzazione è automatica una volta al giorno e a ogni apertura della dashboard se gli ultimi dati hanno più di 3 ore; resta disponibile anche il pulsante **Aggiorna ora**.
 
+## App Android
+
+`android/` contiene l'app nativa (Kotlin e Jetpack Compose) con le stesse schermate della dashboard: prossima scadenza, pagamenti, assemblee, comunicazioni e documenti. Legge i dati dallo stesso server (`/api/mobile/dashboard`), quindi non cambia nulla nella sicurezza: stesso account Google, stessi due utenti autorizzati.
+
+- **Installazione:** da telefono apri `https://IL-TUO-PROGETTO.vercel.app/app/version.json`, leggi il nome dell'APK e scaricalo dallo stesso indirizzo (`/app/Euganeo-N.apk`). Alla prima apertura l'app chiede l'indirizzo del sito.
+- **Accesso:** "Accedi con Google" apre Chrome (Google non permette il login dentro un'app), poi il sito riapre l'app con un codice valido 10 minuti. Il codice si scambia con la sessione solo insieme a un valore segreto generato dall'app (PKCE), quindi un'altra app che lo intercettasse non può usarlo. La sessione resta sul telefono, cifrata con il Keystore.
+- **Aggiornamenti, senza token:** a ogni push su `main` che cambia `android/` la GitHub Action costruisce l'APK e lo pubblica in `public/app/` insieme a `version.json`. Vercel lo serve a un indirizzo pubblico. L'app controlla `version.json` a ogni apertura e, se la build è più nuova, la scarica e la installa. Alla prima volta Android chiede di consentire l'installazione da quest'app; l'aggiornamento è senza conferma solo dove Android lo permette, altrimenti serve un tocco.
+- **Firma:** la chiave `android/app/euganeo.keystore` è volutamente fissa e non segreta, perché l'APK non va sugli store e deve poter aggiornare l'installazione precedente. L'APK è pubblico: l'app resta comunque dietro il login Google.
+- **Costo:** ogni build aggiunge un APK (circa 9 MB) alla storia git; in `public/app/` resta solo l'ultimo.
+
 ## Sviluppo
 
 ```bash

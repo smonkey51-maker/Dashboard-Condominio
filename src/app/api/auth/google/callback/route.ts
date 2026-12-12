@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { attachSession, findUserByEmail, verifyLoginState } from "@/lib/auth";
+import { attachSession, findUserByEmail, verifySignedState } from "@/lib/auth";
 import { verifyGoogleLogin } from "@/lib/googleLogin";
 
 export async function GET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get("state");
   const code = request.nextUrl.searchParams.get("code");
-  if (!verifyLoginState(state) || !code) {
+  const payload = verifySignedState(state);
+  if (payload === null || !code) {
     console.error("Google login callback: state/code check failed", {
-      hasValidState: verifyLoginState(state),
+      hasValidState: payload !== null,
       hasCode: Boolean(code),
     });
     return NextResponse.redirect(new URL("/login?error=1", request.url));
@@ -19,7 +20,9 @@ export async function GET(request: NextRequest) {
       console.error(`Google login callback: email not in allowlist (${email})`);
       return NextResponse.redirect(new URL("/login?error=denied", request.url));
     }
-    return attachSession(NextResponse.redirect(new URL("/", request.url), 303), user.id);
+    // Accesso iniziato dall'app Android: si torna al passaggio che le consegna il codice.
+    const target = /^m[0-9a-f]{64}$/.test(payload) ? `/api/mobile/link?c=${payload.slice(1)}` : "/";
+    return attachSession(NextResponse.redirect(new URL(target, request.url), 303), user.id);
   } catch (error) {
     console.error("Google login callback failed", error);
     return NextResponse.redirect(new URL("/login?error=1", request.url));
