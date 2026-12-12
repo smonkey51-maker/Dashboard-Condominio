@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
@@ -57,14 +57,6 @@ export function verifySignedState(state: string | null | undefined): string | nu
   return payload;
 }
 
-export function createLoginState() {
-  return createSignedState();
-}
-
-export function verifyLoginState(state: string | null | undefined) {
-  return verifySignedState(state) !== null;
-}
-
 export function createSessionValue(userId: string) {
   const signature = createHmac("sha256", secret()).update(userId).digest("hex");
   return `${userId}.${signature}`;
@@ -100,4 +92,25 @@ export function attachSession(response: NextResponse, userId: string) {
     maxAge: 60 * 60 * 24 * 30,
   });
   return response;
+}
+
+// ---------- accesso dall'app Android ----------
+
+export const APP_SCHEME = "app.euganeo.casa";
+
+// Codice monouso di fatto (vale 10 minuti) che l'app scambia con la sessione. Lega l'utente alla
+// sfida generata dall'app: chi lo intercetta senza conoscere il `verifier` non può usarlo.
+export function createAppCode(userId: string, challenge: string) {
+  return createSignedState(`a-${userId}-${challenge}`);
+}
+
+export function openAppCode(code: string | null | undefined, verifier: string): AppUser | null {
+  const payload = verifySignedState(code);
+  const match = payload?.match(/^a-([a-z]+)-([0-9a-f]{64})$/);
+  if (!match || !/^[0-9a-f]{32,128}$/.test(verifier)) return null;
+  const digest = createHash("sha256").update(verifier).digest("hex");
+  const a = Buffer.from(digest);
+  const b = Buffer.from(match[2]);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return findUser(match[1]) ?? null;
 }
