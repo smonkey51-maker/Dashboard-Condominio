@@ -13,6 +13,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** Un blocco di testo di un'email: il corpo oppure un allegato PDF, già diviso in paragrafi. */
+data class Sezione(val titolo: String, val paragrafi: List<String>)
+
 data class Attachment(val index: Int, val filename: String, val mime: String, val size: Long)
 
 /** Una riga di qualsiasi elenco: le quattro schede condividono i campi comuni. */
@@ -126,6 +129,18 @@ class Api(private val site: String, private val session: String?) {
         val conn = open("/api/mobile/dashboard")
         check(conn)
         return parseDashboard(conn.inputStream.bufferedReader().use { it.readText() })
+    }
+
+    /** Testo dell'email e dei PDF allegati a paragrafi; il server lo legge da Gmail e non lo salva. */
+    fun testo(ref: String): List<Sezione> {
+        val conn = open("/api/mobile/testo?ref=${java.net.URLEncoder.encode(ref, "UTF-8")}")
+        check(conn)
+        val arr = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONArray("sections")
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val p = o.getJSONArray("paragraphs")
+            Sezione(o.getString("title"), (0 until p.length()).map { p.getString(it) })
+        }
     }
 
     /** Chiede al server di rileggere Gmail e Calendar. */
