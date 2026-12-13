@@ -9,11 +9,15 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+
+/** Una build pubblicata con la nota di cosa è cambiato. */
+data class Novita(val build: Long, val data: String, val testo: String)
 
 data class Update(val build: Long, val apk: String)
 
@@ -48,6 +52,22 @@ object Updater {
         val apk = json.getString("apk")
         val build = buildOf(apk) ?: return null
         return if (build > installed) Update(build, apk) else null
+    }
+
+    /** Legge `novita.json`: dalla build più recente. */
+    fun parseNovita(json: String): List<Novita> {
+        val arr = JSONArray(json)
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            Novita(o.getLong("build"), o.optString("data"), o.optString("testo"))
+        }.sortedByDescending { it.build }
+    }
+
+    fun novita(site: String): List<Novita> {
+        val conn = open("${site.trimEnd('/')}/app/novita.json")
+        if (conn.responseCode == 404) return emptyList()
+        if (conn.responseCode != 200) throw IOException("Il sito ha risposto ${conn.responseCode}")
+        return parseNovita(conn.inputStream.bufferedReader().use { it.readText() })
     }
 
     fun download(site: String, update: Update, dest: File) {
