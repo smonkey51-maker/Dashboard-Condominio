@@ -363,6 +363,7 @@ private fun HomeTab(
                 }
                 AvvisiRiga()
                 Text("Versione ${Updater.installedName(context)}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                NovitaSection(site)
             }
         }
     }

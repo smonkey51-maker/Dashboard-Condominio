@@ -30,6 +30,20 @@ jobs:
           # Stesso file con un nome fisso, per un link che non cambia mai (git tiene una sola copia).
           cp "public/app/Euganeo-${GITHUB_RUN_NUMBER}.apk" public/app/Euganeo.apk
           printf '{"build":%s,"apk":"Euganeo-%s.apk"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" > public/app/version.json
+          # Cosa è cambiato in ogni build: il titolo del PR unito, le ultime trenta.
+          python3 - <<'PY'
+          import datetime, json, os, subprocess
+          f = "public/app/novita.json"
+          try:
+              elenco = json.load(open(f))
+          except Exception:
+              elenco = []
+          build = int(os.environ["GITHUB_RUN_NUMBER"])
+          testo = subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).strip()
+          elenco = [x for x in elenco if x.get("build") != build]
+          elenco.insert(0, {"build": build, "data": datetime.date.today().isoformat(), "testo": testo})
+          json.dump(elenco[:30], open(f, "w"), ensure_ascii=False, indent=1)
+          PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/app
