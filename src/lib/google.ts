@@ -3,6 +3,7 @@ import { loadState, saveState, type Attachment, type SyncedItem } from "./db";
 import { decryptSecret, encryptSecret } from "./crypto";
 import { classify } from "./classify";
 import { extractFromTexts, type Extracted } from "./extract";
+import { htmlToText, paragraphs } from "./emailText";
 
 const googleScopes = [
   "https://www.googleapis.com/auth/gmail.readonly",
@@ -181,6 +182,44 @@ function bodyText(part: MessagePart | undefined): string {
   walk(part);
   const text = plain.join("\n").trim() || html.join("\n").replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&euro;/g, "€").replace(/&amp;/g, "&");
   return text.replace(/[ \t\r\f]+/g, " ").slice(0, 20000);
+}
+
+// Testo dell'email e degli allegati PDF a blocchi, letto da Gmail al momento e mai salvato.
+export type EmailSection = { title: string; paragraphs: string[] };
+export async function fetchEmailSections(messageId: string): Promise<EmailSection[]> {
+  const state = await loadState();
+  const auth = clientFor(state.googleRefreshToken || state.gmailRefreshToken);
+  if (!auth) throw new Error("Nessun account Google collegato");
+  const gmail = google.gmail({ version: "v1", auth });
+  const message = await gmail.users.messages.get({ userId: "me", id: messageId, format: "full" });
+  const payload = (message.data.payload || undefined) as MessagePart | undefined;
+  const sections: EmailSection[] = [];
+  const plain: string[] = [];
+  const html: string[] = [];
+  const walk = (p: MessagePart) => {
+    if (p.mimeType === "text/plain" && !p.filename) plain.push(decode(p.body?.data));
+    else if (p.mimeType === "text/html" && !p.filename) html.push(decode(p.body?.data));
+    for (const child of p.parts || []) walk(child);
+  };
+  if (payload) walk(payload);
+  const body = paragraphs(plain.join("\n").trim() || html.map(htmlToText).join("\n"));
+  if (body.length) sections.push({ title: "Testo dell’email", paragraphs: body });
+  const pdfs = attachmentList(payload).filter((a) => (/pdf/i.test(a.mime) || /\.pdf$/i.test(a.filename)) && a.size <= 3 * 1024 * 1024).slice(0, 2);
+  for (const att of pdfs) {
+    try {
+      const part = findPart(payload, att.part_id);
+      let data = part?.body?.data || null;
+      if (!data && part?.body?.attachmentId) {
+        data = (await gmail.users.messages.attachments.get({ userId: "me", messageId, id: part.body.attachmentId })).data.data || null;
+      }
+      if (!data) continue;
+      const text = paragraphs(await pdfText(Buffer.from(data, "base64url")));
+      if (text.length) sections.push({ title: `Allegato: ${att.filename}`, paragraphs: text });
+    } catch (error) {
+      console.error("PDF text read failed", error);
+    }
+  }
+  return sections;
 }
 
 async function pdfText(buffer: Buffer) {

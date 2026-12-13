@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { cleanSnippet } from "@/lib/emailText";
 import { dashboardData, type SyncedItem } from "@/lib/db";
 import {
   CONDOMINIO_IBAN,
@@ -28,7 +29,7 @@ function base(item: SyncedItem) {
   return {
     ref: decodeURIComponent(itemRef(item)),
     sender: item.sender,
-    summary: item.summary,
+    summary: cleanSnippet(item.summary),
     date: item.occurred_at,
     location: item.location,
     sourceUrl: item.source_url,

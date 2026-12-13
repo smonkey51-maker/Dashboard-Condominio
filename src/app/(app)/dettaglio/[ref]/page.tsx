@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cleanSnippet } from "@/lib/emailText";
 import { notFound } from "next/navigation";
 import { CategoryIcon } from "../../../Rows";
 import { IconChevron } from "../../../icons";
@@ -55,7 +56,7 @@ export default async function Dettaglio({ params }: { params: Promise<{ ref: str
       <section className="original">
         <p className="eyebrow">Oggetto originale</p>
         <p className="original-title">{item.title || "(senza oggetto)"}</p>
-        {item.summary && <><p className="eyebrow">Anteprima</p><p className="original-text">{item.summary}</p></>}
+        {cleanSnippet(item.summary) && <><p className="eyebrow">Anteprima</p><p className="original-text">{cleanSnippet(item.summary)}</p></>}
       </section>
       {payment && (
         <section className="original">

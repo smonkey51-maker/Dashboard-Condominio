@@ -452,6 +452,11 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit, 
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    // null: ancora in lettura o non riuscita; resta l'anteprima breve.
+    var sezioni by remember(e.ref) { mutableStateOf<List<Sezione>?>(null) }
+    LaunchedEffect(e.ref) {
+        if (e.ref.startsWith("gmail~")) sezioni = runCatching { withContext(Dispatchers.IO) { api.testo(e.ref) } }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
 
     fun open(a: Attachment) {
         scope.launch {
@@ -505,7 +510,13 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit, 
                     e.sender?.let { Text("Da: $it", color = Palette.Muted, fontSize = 14.sp) }
                 }
             }
-            e.summary?.let { s -> item { Card { Text(s, Modifier.padding(16.dp), color = Palette.Muted, fontSize = 15.sp, lineHeight = 22.sp) } } }
+            val lette = sezioni
+            if (lette == null) {
+                e.summary?.let { s -> item { Card { Text(s, Modifier.padding(16.dp), color = Palette.Muted, fontSize = 15.sp, lineHeight = 22.sp) } } }
+            } else lette.forEach { sez ->
+                item { Text(sez.titolo, color = Palette.Primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                items(sez.paragrafi) { p -> Card { Text(p, Modifier.padding(16.dp), color = Palette.Ink, fontSize = 15.sp, lineHeight = 22.sp) } }
+            }
             if (e.amount != null && iban != null) item {
                 OutlinedButton({
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban))
