@@ -50,3 +50,19 @@ export function paragraphs(text: string, max = 40): string[] {
   push();
   return out.slice(0, max);
 }
+
+// La causale del bonifico, come scritta nell'email o nell'allegato. Null se non c'è.
+const CAUSALE = /\bcausale(?:\s+(?:del|di|per\s+il)\s+(?:versamento|pagamento|bonifico))?(?:\s+da\s+indicare)?\s*(?:è\s*)?[:\-–]?\s*(.*)$/i;
+
+export function findCausale(sections: { paragraphs: string[] }[]): string | null {
+  const lines = sections.flatMap((s) => s.paragraphs.flatMap((p) => p.split(/\n+/).map((l) => l.trim()).filter(Boolean)));
+  for (let i = 0; i < lines.length; i++) {
+    const m = CAUSALE.exec(lines[i]);
+    if (!m) continue;
+    let text = m[1].trim();
+    if (text.length < 4) text = (lines[i + 1] || "").trim();
+    text = text.replace(/\s+/g, " ").replace(/[\s.;,]+$/, "").slice(0, 140);
+    if (text.length >= 4) return text;
+  }
+  return null;
+}
