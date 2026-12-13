@@ -16,6 +16,9 @@ import java.time.ZoneId
 /** Un blocco di testo di un'email: il corpo oppure un allegato PDF, già diviso in paragrafi. */
 data class Sezione(val titolo: String, val paragrafi: List<String>)
 
+/** Testo letto dall'email, con la causale del bonifico se l'email la indica. */
+data class Testo(val sezioni: List<Sezione>, val causale: String?)
+
 data class Attachment(val index: Int, val filename: String, val mime: String, val size: Long)
 
 /** Una riga di qualsiasi elenco: le quattro schede condividono i campi comuni. */
@@ -132,15 +135,17 @@ class Api(private val site: String, private val session: String?) {
     }
 
     /** Testo dell'email e dei PDF allegati a paragrafi; il server lo legge da Gmail e non lo salva. */
-    fun testo(ref: String): List<Sezione> {
+    fun testo(ref: String): Testo {
         val conn = open("/api/mobile/testo?ref=${java.net.URLEncoder.encode(ref, "UTF-8")}")
         check(conn)
-        val arr = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONArray("sections")
-        return (0 until arr.length()).map { i ->
+        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val arr = json.getJSONArray("sections")
+        val sezioni = (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             val p = o.getJSONArray("paragraphs")
             Sezione(o.getString("title"), (0 until p.length()).map { p.getString(it) })
         }
+        return Testo(sezioni, json.str("causale"))
     }
 
     /** Chiede al server di rileggere Gmail e Calendar. */
@@ -199,4 +204,29 @@ class Api(private val site: String, private val session: String?) {
             return runCatching { URL(url).takeIf { it.host.contains('.') }?.let { "${it.protocol}://${it.authority}" } }.getOrNull()
         }
     }
+}
+
+/** "€ 1.234,56" o "258,56 €" in numero; null se nel testo non c'è un importo. */
+fun importoDi(testo: String?): Double? {
+    val m = Regex("""\d[\d.]*(?:,\d{1,2})?""").find(testo ?: return null) ?: return null
+    val t = m.value
+    return (if (t.contains(',')) t.replace(".", "").replace(',', '.') else t).toDoubleOrNull()
+}
+
+/** Pagamento ancora da fare: ha un importo, non è segnato come pagato e non è una conferma. */
+fun daPagare(e: Entry): Boolean = e.amount != null && !e.paid && e.label != "Pagamento confermato" && e.section != "storico"
+
+/** Somma dei pagamenti da fare con scadenza (anche già passata) entro tre mesi da `oggi`. Restituisce somma, voci e voci senza scadenza. */
+fun totaleTreMesi(pagamenti: List<Entry>, oggi: java.time.LocalDate): Triple<Double, Int, Int> {
+    val limite = oggi.plusMonths(3)
+    var somma = 0.0
+    var voci = 0
+    var senzaScadenza = 0
+    for (e in pagamenti.filter(::daPagare)) {
+        val importo = importoDi(e.amount) ?: continue
+        val scadenza = e.due?.atZone(ZoneId.of("Europe/Rome"))?.toLocalDate()
+        if (scadenza == null) { senzaScadenza++; continue }
+        if (!scadenza.isAfter(limite)) { somma += importo; voci++ }
+    }
+    return Triple(somma, voci, senzaScadenza)
 }

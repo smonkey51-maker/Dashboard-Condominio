@@ -271,7 +271,7 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
                     Tab.Home -> HomeTab(dash, site, loading, error, onOpen = { detail = it }, onGo = { tab = it }, onSync = { load(true) }, onLogout = onLogout, onNext = { ref ->
                         (dash.payments + dash.meetings).firstOrNull { it.ref == ref }?.let { detail = it }
                     })
-                    Tab.Payments -> ListTab("Pagamenti", dash.payments, "Nessun pagamento trovato.", { detail = it }, iban = dash.iban) { e, onClick ->
+                    Tab.Payments -> ListTab("Pagamenti", dash.payments, "Nessun pagamento trovato.", { detail = it }, iban = dash.iban, riepilogo = riepilogoPagamenti(dash.payments), filtro = ::daPagare, filtroLabel = "Solo da pagare") { e, onClick ->
                         ListRow(
                             Kind.Payment, e.title, e.due?.let { "Scadenza ${short(it)}" }, onClick, chip = e.label.ifBlank { null }, side = e.amount,
                             muted = e.label == "Scadenza superata" || e.section == "storico",
@@ -410,9 +410,14 @@ private fun PriorityCard(d: Dashboard, onNext: (String) -> Unit) {
 }
 
 @Composable
-private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (Entry) -> Unit, iban: String? = null, row: @Composable (Entry, () -> Unit) -> Unit) {
+private fun ListTab(
+    title: String, list: List<Entry>, empty: String, onOpen: (Entry) -> Unit, iban: String? = null,
+    riepilogo: String? = null, filtro: ((Entry) -> Boolean)? = null, filtroLabel: String = "",
+    row: @Composable (Entry, () -> Unit) -> Unit,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var q by remember { mutableStateOf("") }
+    var solo by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -428,14 +433,24 @@ private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (En
                     }
                 }
             }
+            if (riepilogo != null) item {
+                Card { Text(riepilogo, Modifier.padding(16.dp), color = Palette.Ink, fontSize = 15.sp, lineHeight = 22.sp) }
+            }
+            if (filtro != null) item {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(filtroLabel, Modifier.weight(1f), color = Palette.Ink, fontSize = 15.sp)
+                    androidx.compose.material3.Switch(checked = solo, onCheckedChange = { solo = it })
+                }
+            }
             if (list.size > 5) item {
                 OutlinedTextField(
                     q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Cerca") }, singleLine = true,
                 )
             }
-            val visibili = if (q.isBlank()) list else list.filter { it.title.contains(q, ignoreCase = true) || (it.summary ?: "").contains(q, ignoreCase = true) }
+            val base = if (solo && filtro != null) list.filter(filtro) else list
+            val visibili = if (q.isBlank()) base else base.filter { it.title.contains(q, ignoreCase = true) || (it.summary ?: "").contains(q, ignoreCase = true) }
             if (list.isEmpty()) item { Text(empty, color = Palette.Muted) }
-            else if (visibili.isEmpty()) item { Text("Nessun risultato per “$q”.", color = Palette.Muted) }
+            else if (visibili.isEmpty()) item { Text(if (q.isBlank()) "Niente da pagare." else "Nessun risultato per “$q”.", color = Palette.Muted) }
             else item {
                 RowsCard {
                     visibili.forEachIndexed { i, e ->
@@ -448,6 +463,15 @@ private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (En
     }
 }
 
+/** "Nei prossimi tre mesi da pagare € 570,39 (2 voci)", o null se non c'è niente da sommare. */
+private fun riepilogoPagamenti(pagamenti: List<Entry>): String? {
+    val (somma, voci, senza) = totaleTreMesi(pagamenti, java.time.LocalDate.now(TZ))
+    if (voci == 0 && senza == 0) return null
+    val euro = String.format(Locale.ITALY, "%,.2f", somma)
+    val base = if (voci == 0) "Nei prossimi tre mesi non c’è niente da pagare." else "Nei prossimi tre mesi da pagare € $euro (${if (voci == 1) "1 voce" else "$voci voci"})."
+    return if (senza > 0) "$base ${if (senza == 1) "Una voce senza scadenza non è inclusa." else "$senza voci senza scadenza non sono incluse."}" else base
+}
+
 @Composable
 private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit, onChanged: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -455,8 +479,13 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit, 
     var busy by remember { mutableStateOf(false) }
     // null: ancora in lettura o non riuscita; resta l'anteprima breve.
     var sezioni by remember(e.ref) { mutableStateOf<List<Sezione>?>(null) }
+    var causale by remember(e.ref) { mutableStateOf<String?>(null) }
     LaunchedEffect(e.ref) {
-        if (e.ref.startsWith("gmail~")) sezioni = runCatching { withContext(Dispatchers.IO) { api.testo(e.ref) } }.getOrNull()?.takeIf { it.isNotEmpty() }
+        if (e.ref.startsWith("gmail~")) {
+            val t = runCatching { withContext(Dispatchers.IO) { api.testo(e.ref) } }.getOrNull()
+            sezioni = t?.sezioni?.takeIf { it.isNotEmpty() }
+            causale = t?.causale
+        }
     }
 
     fun open(a: Attachment) {
@@ -523,6 +552,14 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit, 
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban))
                     toast(context, "IBAN copiato")
                 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copia l’IBAN del condominio") }
+            }
+            if (e.amount != null) causale?.let { c ->
+                item {
+                    OutlinedButton({
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Causale", c))
+                        toast(context, "Causale copiata")
+                    }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copia la causale") }
+                }
             }
             if (e.section.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
