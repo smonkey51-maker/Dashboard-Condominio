@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingCode = codeOf(intent)
+        Avvisi.pianifica(this)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode) { pendingCode = null } } } }
     }
@@ -107,23 +108,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun codeOf(intent: Intent?): String? = intent?.data?.takeIf { it.scheme == "app.euganeo.casa" }?.getQueryParameter("code")
-}
-
-private const val DEFAULT_SITE = "https://dashboard-condominio.vercel.app"
-
-private class Prefs(context: Context) {
-    private val p = context.getSharedPreferences("euganeo", Context.MODE_PRIVATE)
-    private val secret = Secret(context, "sessione")
-    /** Parte dall'indirizzo della dashboard; "Cambia sito" permette di indicarne un altro. */
-    var site: String?
-        get() = if (p.contains("site")) p.getString("site", null) else DEFAULT_SITE
-        set(v) = p.edit().putString("site", v).apply()
-    var verifier: String?
-        get() = p.getString("verifier", null)
-        set(v) = p.edit().putString("verifier", v).apply()
-    var session: String?
-        get() = secret.get()
-        set(v) = secret.set(v)
 }
 
 private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
@@ -265,7 +249,7 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
 
     val d = detail
     if (d != null) {
-        DetailScreen(d, api, data?.iban, onBack = { detail = null })
+        DetailScreen(d, api, data?.iban, onBack = { detail = null }, onChanged = { detail = null; load() })
         return
     }
 
@@ -376,6 +360,7 @@ private fun HomeTab(
                         ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
                     }
                 }
+                AvvisiRiga()
                 Text("Versione ${Updater.installedName(context)}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
             }
         }
@@ -426,6 +411,7 @@ private fun PriorityCard(d: Dashboard, onNext: (String) -> Unit) {
 @Composable
 private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (Entry) -> Unit, iban: String? = null, row: @Composable (Entry, () -> Unit) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var q by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -441,10 +427,17 @@ private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (En
                     }
                 }
             }
+            if (list.size > 5) item {
+                OutlinedTextField(
+                    q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Cerca") }, singleLine = true,
+                )
+            }
+            val visibili = if (q.isBlank()) list else list.filter { it.title.contains(q, ignoreCase = true) || (it.summary ?: "").contains(q, ignoreCase = true) }
             if (list.isEmpty()) item { Text(empty, color = Palette.Muted) }
+            else if (visibili.isEmpty()) item { Text("Nessun risultato per “$q”.", color = Palette.Muted) }
             else item {
                 RowsCard {
-                    list.forEachIndexed { i, e ->
+                    visibili.forEachIndexed { i, e ->
                         if (i > 0) RowDivider()
                         row(e) { onOpen(e) }
                     }
@@ -455,7 +448,7 @@ private fun ListTab(title: String, list: List<Entry>, empty: String, onOpen: (En
 }
 
 @Composable
-private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit) {
+private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit, onChanged: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -470,6 +463,21 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit) 
             }.onFailure { toast(context, it.message ?: "Impossibile aprire l’allegato") }
             busy = false
         }
+    }
+
+    fun salva(paid: Boolean? = null, due: String? = null, clearDue: Boolean = false) {
+        scope.launch {
+            busy = true
+            runCatching { withContext(Dispatchers.IO) { api.note(e.ref, paid, due, clearDue) } }
+                .onSuccess { toast(context, "Salvato"); onChanged() }
+                .onFailure { toast(context, it.message ?: "Non sono riuscito a salvare") }
+            busy = false
+        }
+    }
+
+    fun scegliData() {
+        val base = (e.due ?: java.time.Instant.now()).atZone(TZ).toLocalDate()
+        android.app.DatePickerDialog(context, { _, y, m, d -> salva(due = "%04d-%02d-%02d".format(y, m + 1, d)) }, base.year, base.monthValue - 1, base.dayOfMonth).show()
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Background)) {
@@ -504,6 +512,16 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit) 
                     toast(context, "IBAN copiato")
                 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copia l’IBAN del condominio") }
             }
+            if (e.section.isNotEmpty()) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({ salva(paid = !e.paid) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (e.paid) "Non è pagato" else "Segna come pagato") }
+                    OutlinedButton({ scegliData() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (e.due == null) "Imposta la scadenza" else "Cambia la scadenza") }
+                    if (e.dueManual) TextButton({ salva(clearDue = true) }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Usa la data letta dall’email") }
+                }
+            }
+            if (e.due != null && (e.section.isNotEmpty() || e.whenKnown) && e.label != "Pagamento confermato" && !e.paid) item {
+                OutlinedButton({ aggiungiAlCalendario(context, e) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Aggiungi al calendario") }
+            }
             items(e.attachments) { a ->
                 Button({ open(a) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (busy) "Scarico…" else "Apri ${a.filename}") }
             }
@@ -514,4 +532,30 @@ private fun DetailScreen(e: Entry, api: Api, iban: String?, onBack: () -> Unit) 
             }
         }
     }
+}
+
+private fun aggiungiAlCalendario(context: Context, e: Entry) {
+    val inizio = e.due ?: return
+    val intent = Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+        .putExtra(android.provider.CalendarContract.Events.TITLE, e.title)
+        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, if (e.hasTime) inizio.toEpochMilli() else inizio.atZone(TZ).toLocalDate().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli())
+        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, !e.hasTime)
+    e.location?.let { intent.putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, it) }
+    runCatching { context.startActivity(intent) }.onFailure { toast(context, "Nessuna app calendario trovata") }
+}
+
+@Composable
+private fun AvvisiRiga() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var on by remember { mutableStateOf(Avvisi.abilitati(context)) }
+    var ok by remember { mutableStateOf(Avvisi.permesso(context)) }
+    val chiedi = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok = it }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Avvisi di novità e scadenze", Modifier.weight(1f), color = Palette.Ink)
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = {
+            on = it; Avvisi.abilita(context, it)
+            if (it && !ok && android.os.Build.VERSION.SDK_INT >= 33) chiedi.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        })
+    }
+    if (on && !ok) Text("Android non ha ancora consentito le notifiche.", color = Palette.Error, fontSize = 13.sp)
 }

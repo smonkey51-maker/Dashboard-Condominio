@@ -32,6 +32,8 @@ data class Entry(
     val past: Boolean = false,
     val whenKnown: Boolean = true,
     val section: String = "",
+    val paid: Boolean = false,
+    val dueManual: Boolean = false,
 )
 
 data class Next(val kind: String, val ref: String, val title: String, val amount: String?, val `when`: Instant?, val hasTime: Boolean, val location: String?, val progress: Int?)
@@ -57,6 +59,8 @@ class AuthExpired : IOException("Sessione scaduta")
 fun parseInstant(raw: String?): Instant? {
     if (raw.isNullOrBlank()) return null
     return runCatching { Instant.parse(raw) }.getOrNull()
+        // Ore scritte nell'email, senza fuso: sono ore di Roma.
+        ?: runCatching { java.time.LocalDateTime.parse(raw).atZone(ZoneId.of("Europe/Rome")).toInstant() }.getOrNull()
         ?: runCatching { LocalDate.parse(raw.take(10)).atStartOfDay(ZoneId.of("Europe/Rome")).toInstant() }.getOrNull()
 }
 
@@ -77,7 +81,7 @@ private fun entries(arr: JSONArray, label: (JSONObject) -> String): List<Entry> 
             attachments = attachments(o.optJSONArray("attachments")), label = label(o),
             amount = o.str("amount"), due = parseInstant(o.str("due") ?: o.str("when")),
             hasTime = o.optBoolean("hasTime"), past = o.optBoolean("past"), whenKnown = o.optBoolean("whenKnown", true),
-            section = o.optString("section"),
+            section = o.optString("section"), paid = o.optBoolean("paid"), dueManual = o.optBoolean("dueManual"),
         )
     }
 
@@ -127,6 +131,19 @@ class Api(private val site: String, private val session: String?) {
     /** Chiede al server di rileggere Gmail e Calendar. */
     fun sync() {
         val conn = open("/api/sync?json=1", "POST")
+        check(conn)
+    }
+
+    /** Annotazioni sulla scadenza: pagata o no, data scelta a mano (`clearDue` torna a quella dell'email). */
+    fun note(ref: String, paid: Boolean? = null, due: String? = null, clearDue: Boolean = false) {
+        val conn = open("/api/nota", "POST").apply {
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+        }
+        val body = JSONObject().put("ref", ref)
+        if (paid != null) body.put("paid", paid)
+        if (due != null) body.put("due", due) else if (clearDue) body.put("due", JSONObject.NULL)
+        conn.outputStream.use { it.write(body.toString().toByteArray()) }
         check(conn)
     }
 

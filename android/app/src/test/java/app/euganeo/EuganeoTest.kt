@@ -50,4 +50,44 @@ class EuganeoTest {
         assertTrue(d.meetings.single().hasTime)
         assertTrue(d.communications.isEmpty())
     }
+
+    private fun entry(ref: String, title: String = "T", due: String? = null, label: String = "", paid: Boolean = false, past: Boolean = false, known: Boolean = true) =
+        Entry(ref, title, null, null, null, null, null, emptyList(), label, due = parseInstant(due), paid = paid, past = past, whenKnown = known, section = "arrivo")
+
+    private fun dash(payments: List<Entry> = emptyList(), meetings: List<Entry> = emptyList(), comms: List<Entry> = emptyList()) =
+        Dashboard("u", true, "IT", null, true, null, false, null, payments, meetings, comms, emptyList())
+
+    @Test fun `le ore scritte nell'email sono ore di Roma`() {
+        assertEquals("2026-12-20T17:30:00Z", parseInstant("2026-12-20T18:30:00").toString())
+        assertEquals("2026-12-19T23:00:00Z", parseInstant("2026-12-20").toString())
+    }
+
+    @Test fun `una scadenza avvisa a 7 e a 2 giorni, una volta sola`() {
+        val oggi = java.time.LocalDate.parse("2026-12-10")
+        val d = dash(payments = listOf(entry("a", due = "2026-12-16")))
+        assertEquals(listOf("a|7"), Avvisi.scadenze(d, oggi, emptySet()).map { it.chiave })
+        assertTrue(Avvisi.scadenze(d, oggi, setOf("a|7")).isEmpty())
+        assertEquals(listOf("a|2"), Avvisi.scadenze(d, oggi.plusDays(5), setOf("a|7")).map { it.chiave })
+        assertTrue(Avvisi.scadenze(d, oggi.plusDays(5), setOf("a|2")).isEmpty())
+    }
+
+    @Test fun `le scadenze pagate o lontane non avvisano`() {
+        val oggi = java.time.LocalDate.parse("2026-12-10")
+        assertTrue(Avvisi.scadenze(dash(payments = listOf(entry("a", due = "2026-12-11", paid = true))), oggi, emptySet()).isEmpty())
+        assertTrue(Avvisi.scadenze(dash(payments = listOf(entry("a", due = "2026-12-11", label = "Pagamento confermato"))), oggi, emptySet()).isEmpty())
+        assertTrue(Avvisi.scadenze(dash(payments = listOf(entry("a", due = "2027-01-30"))), oggi, emptySet()).isEmpty())
+    }
+
+    @Test fun `l'assemblea avvisa il giorno prima`() {
+        val oggi = java.time.LocalDate.parse("2026-12-10")
+        val d = dash(meetings = listOf(entry("m", due = "2026-12-11T18:00:00")))
+        assertEquals(listOf("m|1"), Avvisi.scadenze(d, oggi, emptySet()).map { it.chiave })
+        assertTrue(Avvisi.scadenze(d, oggi.minusDays(3), emptySet()).isEmpty())
+    }
+
+    @Test fun `solo le voci mai viste sono nuove`() {
+        val d = dash(comms = listOf(entry("c1"), entry("c2")))
+        assertEquals(listOf("c2"), Avvisi.nuovi(setOf("c1"), d).map { it.ref })
+    }
 }
+

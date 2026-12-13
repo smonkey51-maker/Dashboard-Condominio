@@ -133,6 +133,8 @@ export type Payment = {
   amountSource: "oggetto" | "testo email" | "allegato" | null;
   amountAmbiguous: boolean;
   due: Date | null;
+  dueManual: boolean;
+  paid: boolean;
   rata: boolean;
   status: PaymentStatus;
   section: "arrivo" | "superata" | "storico";
@@ -146,8 +148,9 @@ export function paymentsOf(items: SyncedItem[]): Payment[] {
     const text = `${item.title} ${item.summary || ""}`;
     const fromSubject = extractAmount(text);
     const found = item.extracted;
-    const due = extractDueDate(text, item.occurred_at) ?? (found?.due ? new Date(found.due) : null);
-    const status: PaymentStatus = CONFIRMED.test(text) ? "confermata" : !due ? "da-verificare" : due.getTime() >= now ? "futura" : "superata";
+    const manual = item.note?.due ? new Date(`${item.note.due}T23:59:59`) : null;
+    const due = manual && !Number.isNaN(manual.getTime()) ? manual : extractDueDate(text, item.occurred_at) ?? (found?.due ? new Date(found.due) : null);
+    const status: PaymentStatus = item.note?.paid || CONFIRMED.test(text) ? "confermata" : !due ? "da-verificare" : due.getTime() >= now ? "futura" : "superata";
     const ageDays = (now - (due ?? new Date(item.occurred_at)).getTime()) / DAY;
     let section: Payment["section"] = "storico";
     if (status === "futura") section = "arrivo";
@@ -158,7 +161,7 @@ export function paymentsOf(items: SyncedItem[]): Payment[] {
       item, title: normalizeTitle(item.title), amount,
       amountSource: fromSubject ? "oggetto" : found?.amount ? found.source : null,
       amountAmbiguous: !amount && Boolean(found?.ambiguous),
-      due, rata: isRata(text), status, section,
+      due, dueManual: Boolean(item.note?.due), paid: Boolean(item.note?.paid), rata: isRata(text), status, section,
     };
   });
   const rank = { arrivo: 0, superata: 1, storico: 2 } as const;

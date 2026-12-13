@@ -57,6 +57,22 @@ export default async function Dettaglio({ params }: { params: Promise<{ ref: str
         <p className="original-title">{item.title || "(senza oggetto)"}</p>
         {item.summary && <><p className="eyebrow">Anteprima</p><p className="original-text">{item.summary}</p></>}
       </section>
+      {payment && (
+        <section className="original">
+          <p className="eyebrow">Le tue annotazioni</p>
+          <form action="/api/nota" method="post" className="iban-actions">
+            <input type="hidden" name="ref" value={decodeURIComponent(ref)} />
+            <input type="hidden" name="paid" value={payment.paid ? "0" : "1"} />
+            <button className="chip-button primary">{payment.paid ? "Non è pagato" : "Segna come pagato"}</button>
+          </form>
+          <form action="/api/nota" method="post" className="filters" style={{ marginTop: 12 }}>
+            <input type="hidden" name="ref" value={decodeURIComponent(ref)} />
+            <input type="date" name="due" defaultValue={payment.dueManual && payment.due ? payment.due.toISOString().slice(0, 10) : ""} aria-label="Scadenza" />
+            <button className="chip-button">Imposta scadenza</button>
+          </form>
+          {payment.dueManual && <p className="note">La scadenza è quella che hai scelto tu. Lascia la data vuota e salva per tornare a quella letta dall’email.</p>}
+        </section>
+      )}
       {item.attachment_count > 0 && (
         <section className="attachments">
           <h2>Allegati</h2>
