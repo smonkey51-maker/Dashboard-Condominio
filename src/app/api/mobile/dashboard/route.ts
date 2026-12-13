@@ -17,6 +17,13 @@ export const dynamic = "force-dynamic";
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
+// Le date lette dal testo di un'email sono "ore locali" senza fuso: il server le ha costruite con i
+// getter locali, quindi vanno scritte allo stesso modo. Inviarle come istante UTC le sposterebbe
+// di un'ora o di un giorno sul telefono.
+const p2 = (n: number) => String(n).padStart(2, "0");
+const day = (d: Date | null) => (d ? `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` : null);
+const stamp = (d: Date, withTime: boolean) => (withTime ? `${day(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:00` : day(d));
+
 function base(item: SyncedItem) {
   return {
     ref: decodeURIComponent(itemRef(item)),
@@ -53,7 +60,7 @@ export async function GET() {
             ref: decodeURIComponent(itemRef(action.payment.item)),
             title: action.payment.title,
             amount: action.payment.amount,
-            when: iso(action.payment.due),
+            when: day(action.payment.due),
             hasTime: false,
             location: null,
             progress: elapsedPct(action.payment),
@@ -63,7 +70,7 @@ export async function GET() {
             ref: decodeURIComponent(itemRef(action.meeting.item)),
             title: action.meeting.title,
             amount: null,
-            when: iso(action.meeting.when),
+            when: action.meeting.item.source === "calendar" ? iso(action.meeting.when) : stamp(action.meeting.when, action.meeting.hasTime),
             hasTime: action.meeting.hasTime,
             location: action.meeting.item.location,
             progress: null,
@@ -73,16 +80,18 @@ export async function GET() {
       ...base(p.item),
       title: p.title,
       amount: p.amount,
-      due: iso(p.due),
+      due: day(p.due),
       status: p.status,
       statusLabel: paymentStatusLabels[p.status],
       section: p.section,
       rata: p.rata,
+      paid: p.paid,
+      dueManual: p.dueManual,
     })),
     meetings: meetings.map((m) => ({
       ...base(m.item),
       title: m.title,
-      when: iso(m.when),
+      when: m.item.source === "calendar" ? iso(m.when) : stamp(m.when, m.hasTime),
       whenKnown: m.whenKnown,
       hasTime: m.hasTime,
       past: m.past,

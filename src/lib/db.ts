@@ -6,6 +6,9 @@ const STATE_PATH = "euganeo/state.enc";
 
 export type Attachment = { part_id: string; filename: string; mime: string; size: number };
 
+// Annotazioni dell'utente su una voce: la sincronizzazione non le tocca.
+export type ItemNote = { paid?: boolean; due?: string };
+
 export type SyncedItem = {
   source: string;
   external_id: string;
@@ -22,6 +25,7 @@ export type SyncedItem = {
   file_types?: string[];
   attachments?: Attachment[];
   extracted?: Extracted;
+  note?: ItemNote;
 };
 
 export type SyncRun = {
@@ -41,6 +45,7 @@ export type AppState = {
   calendarRefreshToken?: string;
   items: SyncedItem[];
   lastRun?: SyncRun;
+  notes?: Record<string, ItemNote>;
 };
 
 const emptyState = (): AppState => ({ items: [] });
@@ -90,9 +95,28 @@ export async function dashboardData() {
     console.error("Failed to read saved state from Vercel Blob", error);
     state = emptyState();
   }
+  const notes = state.notes ?? {};
+  const withNotes = state.items.map((i) => {
+    const note = notes[`${i.source}~${i.external_id}`];
+    return note ? { ...i, note } : i;
+  });
   return {
-    items: [...state.items].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).slice(0, 100),
+    items: withNotes.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).slice(0, 100),
     lastRun: state.lastRun,
     connected: Boolean(state.googleRefreshToken || state.gmailRefreshToken || state.calendarRefreshToken),
   };
+}
+
+/** Segna una scadenza come pagata o ne fissa la data a mano. `due: null` torna alla data letta dall'email. */
+export async function setNote(key: string, patch: { paid?: boolean; due?: string | null }): Promise<boolean> {
+  const state = await loadState();
+  if (!state.items.some((i) => `${i.source}~${i.external_id}` === key)) return false;
+  const notes = (state.notes ??= {});
+  const next: ItemNote = { ...notes[key] };
+  if (patch.paid !== undefined) next.paid = patch.paid || undefined;
+  if (patch.due !== undefined) next.due = patch.due ?? undefined;
+  if (next.paid === undefined && next.due === undefined) delete notes[key];
+  else notes[key] = next;
+  await saveState(state);
+  return true;
 }
