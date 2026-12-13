@@ -212,6 +212,11 @@ async function extractFor(gmail: ReturnType<typeof google.gmail>, id: string, pa
   return extractFromTexts(sources, sentAt);
 }
 
+// A reading that found neither amount nor deadline (PDF not readable yet, temporary error) is retried
+// at most every 6 hours instead of being kept forever.
+const RETRY_EMPTY_MS = 6 * 3600000;
+const needsReading = (e?: Extracted) => !e || (!e.amount && !e.due && Date.now() - new Date(e.checked_at).getTime() > RETRY_EMPTY_MS);
+
 const MAX_NEW_EXTRACTIONS = 25; // keeps a sync well inside the function time limit; the rest follows next time
 
 async function fetchEmails(auth: ReturnType<typeof oauthClient>, previous: Map<string, SyncedItem>) {
@@ -221,7 +226,7 @@ async function fetchEmails(auth: ReturnType<typeof oauthClient>, previous: Map<s
 
   const fetchOne = async (id: string) => {
     const known = previous.get(`gmail:${id}`);
-    const complete = Boolean(known?.attachments !== undefined && (known.extracted || classify(known.title, known.attachment_count) !== "payment"));
+    const complete = Boolean(known?.attachments !== undefined && (!needsReading(known.extracted) || classify(known.title, known.attachment_count) !== "payment"));
     // Already seen and fully read: only the light metadata (read/unread, subject) is refreshed.
     const response = await gmail.users.messages.get(complete
       ? { userId: "me", id, format: "metadata", metadataHeaders: ["Subject", "From"] }
@@ -238,7 +243,7 @@ async function fetchEmails(auth: ReturnType<typeof oauthClient>, previous: Map<s
     const attachments = attachmentCount(message.payload || undefined);
     const kind = classify(subject, attachments);
     let extracted: Extracted | undefined = known?.extracted;
-    if (kind === "payment" && !extracted && budget > 0) {
+    if (kind === "payment" && needsReading(extracted) && budget > 0) {
       budget -= 1;
       extracted = await extractFor(gmail, id, payload, occurredAt);
     }
