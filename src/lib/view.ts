@@ -185,7 +185,8 @@ export function meetingsOf(items: SyncedItem[]): Meeting[] {
       const due = extractDueDate(text, item.occurred_at);
       if (due) {
         when = due; whenKnown = true;
-        const t = text.match(/\bore\s+(\d{1,2})[:.](\d{2})/i);
+        // Several times (first and second convocation): the last one goes with the latest date.
+        const t = [...text.matchAll(/\bore\s+(\d{1,2})[:.](\d{2})/gi)].pop();
         if (t) { when = new Date(due); when.setHours(+t[1], +t[2], 0, 0); hasTime = true; }
       }
     }
