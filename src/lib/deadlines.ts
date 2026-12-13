@@ -19,7 +19,11 @@ function build(day: number, month: number, year: number | undefined, sentAt: Dat
 
 export function extractDueDate(text: string, sentAtIso: string): Date | null {
   const sentAt = new Date(sentAtIso);
-  const t = text.toLowerCase();
+  // "ore 17.05" and "pagina 1/4" look like dates ("17 May", "1 April"): take them out first.
+  const t = text
+    .toLowerCase()
+    .replace(/\b(?:ore|alle|h)\s*\d{1,2}[.:]\d{2}\b/g, " ")
+    .replace(/\bpag(?:ina|\.)?\s*:?\s*\d+\s*\/\s*\d+/g, " ");
   const found: Date[] = [];
   for (const m of t.matchAll(/\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?\b/g)) {
     const d = build(+m[1], +m[2] - 1, m[3] ? +m[3] : undefined, sentAt);
