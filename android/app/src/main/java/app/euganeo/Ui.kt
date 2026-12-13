@@ -73,7 +73,7 @@ fun Chip(text: String) {
         else -> Triple(Palette.SageContainer, Color(0xFF2E4A40), null)
     }
     Text(
-        text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1,
+        text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1,
         modifier = Modifier.clip(CircleShape).background(bg).let { if (border != null) it.border(1.dp, border, CircleShape) else it }
             .padding(horizontal = 10.dp, vertical = 3.dp),
     )
@@ -192,7 +192,7 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Ico(if (active && it.activeIcon != null) it.activeIcon else it.icon, tint, 24.dp)
-                    Text(it.label, fontSize = 11.sp, color = tint, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    Text(it.label, fontSize = 12.sp, color = tint, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                     Box(Modifier.padding(top = 1.dp).fillMaxWidth(.8f).height(3.dp).clip(RoundedCornerShape(3.dp)).background(if (active) Palette.Primary else Color.Transparent))
                 }
             }
