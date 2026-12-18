@@ -14,6 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
+import androidx.glance.appwidget.updateAll
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -95,6 +97,7 @@ class MainActivity : ComponentActivity() {
     private var pendingCode by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         pendingCode = codeOf(intent)
         Avvisi.pianifica(this)
@@ -216,7 +219,11 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
                     if (sync) api.sync()
                     api.dashboard()
                 }
-            }.onSuccess { data = it }.onFailure {
+            }.onSuccess {
+                data = it
+                Prossima.salva(context, it)
+                EuganeoWidget().updateAll(context)
+            }.onFailure {
                 if (it is AuthExpired) onLogout() else error = it.message ?: "Impossibile caricare i dati"
             }
             loading = false
@@ -309,9 +316,9 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
 @Composable
 private fun Notice(text: String, error: Boolean = false, action: (@Composable () -> Unit)? = null) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (error) Color(0xFFF7DDD6) else Palette.ChipDone).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (error) Palette.TerracottaContainer else Palette.ChipDone).padding(16.dp),
     ) {
-        Text(text, fontSize = 14.sp, color = if (error) Color(0xFF6B1F14) else Palette.Primary)
+        Text(text, fontSize = 14.sp, color = if (error) Palette.OnTerracottaContainer else Palette.Primary)
         action?.invoke()
     }
 }
@@ -346,21 +353,21 @@ private fun HomeTab(
                     }
                 }
                 error?.let { Notice(it, error = true) }
-                PriorityCard(d, onNext)
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.entra(0)) { PriorityCard(d, onNext) }
+                Row(Modifier.entra(1).fillMaxWidth().height(IntrinsicSize.Min).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile(R.drawable.ic_file, d.documents.size, "Documenti", { onGo(Tab.Docs) }, Modifier.weight(1f).fillMaxHeight())
                     Tile(R.drawable.ic_bell, d.communications.size, "Comunicazioni", { onGo(Tab.Comms) }, Modifier.weight(1f).fillMaxHeight())
                     Tile(R.drawable.ic_users, d.meetings.count { !it.past }, "Assemblee in programma", { onGo(Tab.Meetings) }, Modifier.weight(1f).fillMaxHeight())
                 }
                 Spacer(Modifier.height(10.dp))
-                BlockHead("Ultime comunicazioni", "Tutte →") { onGo(Tab.Comms) }
+                Box(Modifier.entra(2)) { BlockHead("Ultime comunicazioni", "Tutte →") { onGo(Tab.Comms) } }
                 if (d.communications.isEmpty()) Text("Nessuna comunicazione ricevuta.", color = Palette.Muted)
-                else RowsCard {
+                else Box(Modifier.entra(3)) { RowsCard {
                     d.communications.take(3).forEachIndexed { i, e ->
                         if (i > 0) RowDivider()
                         ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
                     }
-                }
+                } }
                 AvvisiRiga()
                 Text("Versione ${Updater.installedName(context)}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
                 NovitaSection(site)
@@ -382,30 +389,33 @@ private fun PriorityCard(d: Dashboard, onNext: (String) -> Unit) {
     }
     val payment = n.kind == "payment"
     val chip = if (payment) (if (d.payments.firstOrNull { it.ref == n.ref }?.label == "Da verificare") "Da verificare" else "In arrivo") else "In programma"
-    Card(Modifier.clickable { onNext(n.ref) }) {
-        Box(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(start = 18.dp, top = 18.dp, bottom = 22.dp, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                IconTile(if (payment) Kind.Payment else Kind.Meeting, 44.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (payment) "Prossima scadenza" else "Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted, modifier = Modifier.padding(end = 96.dp))
-                    Text(n.title, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-                    Text(
-                        if (payment) "Pagamento${n.amount?.let { " · Importo: $it" } ?: ""}" else "Assemblea${n.location?.let { " · $it" } ?: ""}",
-                        fontSize = 14.sp, color = Palette.Ink,
-                    )
-                    Text(
-                        if (payment) (n.`when`?.let { "Scade il ${day(it)}" } ?: "Scadenza da verificare") else day(n.`when`, n.hasTime),
-                        fontSize = 14.sp, color = Palette.Muted,
-                    )
-                }
+    val giorni = n.`when`?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(TZ), it.atZone(TZ).toLocalDate()) }
+    val tra = when {
+        giorni == null -> null
+        giorni < 0 -> "scaduta"
+        giorni == 0L -> "oggi"
+        giorni == 1L -> "domani"
+        else -> "tra $giorni giorni"
+    }
+    val tocco = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Card(Modifier.clickable { tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick); onNext(n.ref) }) {
+        Column(Modifier.padding(start = 20.dp, top = 18.dp, bottom = 20.dp, end = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconTile(if (payment) Kind.Payment else Kind.Meeting, 40.dp)
+                Text(if (payment) "Prossima scadenza" else "Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted, modifier = Modifier.weight(1f))
+                Chip(chip)
             }
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 18.dp)) { Chip(chip) }
-            Ico(R.drawable.ic_chevron, Palette.Sage, 20.dp, Modifier.align(Alignment.CenterEnd).padding(end = 14.dp))
-            n.progress?.let { p ->
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xFFE9E3D8))) {
-                    Box(Modifier.fillMaxWidth(p.coerceIn(0, 100) / 100f).height(4.dp).background(Palette.Accent))
-                }
+            Text(n.title, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                if (payment && n.amount != null) Text(n.amount, fontSize = 36.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1)
+                else Text(n.location ?: "", fontSize = 15.sp, color = Palette.Ink, modifier = Modifier.weight(1f))
+                if (tra != null) Text(tra, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (giorni != null && giorni <= 2) Palette.Terracotta else Palette.Muted, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
             }
+            Text(
+                if (payment) (n.`when`?.let { "Scade il ${day(it)}" } ?: "Scadenza da verificare") else day(n.`when`, n.hasTime),
+                fontSize = 14.sp, color = Palette.Muted,
+            )
+            n.progress?.let { p -> TacchePercorso(p.coerceIn(0, 100) / 100f, Palette.Accent, Palette.ChipNeutral) }
         }
     }
 }

@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.glance.appwidget.updateAll
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -26,6 +28,7 @@ data class Promemoria(val chiave: String, val titolo: String, val testo: String)
 object Avvisi {
     private val TZ = ZoneId.of("Europe/Rome")
     private const val CANALE = "euganeo"
+    private const val CANALE_COMUNICAZIONI = "euganeo_comunicazioni"
 
     /** Voci che prima non c'erano. Il primo controllo (nessuna voce nota) non avvisa di nulla. */
     fun nuovi(visti: Set<String>, d: Dashboard): List<Entry> =
@@ -73,17 +76,39 @@ object Avvisi {
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("avvisi", ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
-    private fun invia(ctx: Context, id: Int, titolo: String, testo: String) {
+    private const val CANALE_SCADENZE = "euganeo_scadenze"
+    private const val GRUPPO = "euganeo-avvisi"
+
+    private fun canali(nm: NotificationManager) {
+        nm.deleteNotificationChannel(CANALE)
+        nm.createNotificationChannel(NotificationChannel(CANALE_COMUNICAZIONI, "Comunicazioni e documenti", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CANALE_SCADENZE, "Scadenze e assemblee", NotificationManager.IMPORTANCE_HIGH))
+    }
+
+    /** Una notifica per tipo e un riepilogo che le raggruppa; le scadenze di oggi sono "Live Update" su Android 16. */
+    private fun invia(ctx: Context, id: Int, titolo: String, testo: String, scadenza: Boolean = false, oggi: Boolean = false) {
         if (!permesso(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CANALE, "Avvisi del condominio", NotificationManager.IMPORTANCE_DEFAULT))
+        canali(nm)
+        val canale = if (scadenza) CANALE_SCADENZE else CANALE_COMUNICAZIONI
         val apri = PendingIntent.getActivity(
             ctx, id, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = android.app.Notification.Builder(ctx, CANALE)
+        val b = NotificationCompat.Builder(ctx, canale)
             .setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle(titolo).setContentText(testo.lineSequence().first())
-            .setStyle(android.app.Notification.BigTextStyle().bigText(testo)).setContentIntent(apri).setAutoCancel(true).build()
-        runCatching { nm.notify(id, n) }
+            .setStyle(NotificationCompat.BigTextStyle().bigText(testo)).setContentIntent(apri).setAutoCancel(true)
+            .setCategory(if (scadenza) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_MESSAGE)
+            .setGroup(GRUPPO)
+        if (scadenza && oggi) {
+            b.setOngoing(true).setShortCriticalText("Oggi").setRequestPromotedOngoing(true).setTimeoutAfter(TimeUnit.HOURS.toMillis(14))
+        }
+        val riepilogo = NotificationCompat.Builder(ctx, canale)
+            .setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle("Euganeo Casa").setGroup(GRUPPO).setGroupSummary(true)
+            .setAutoCancel(true).setContentIntent(apri).build()
+        runCatching {
+            nm.notify(id, b.build())
+            nm.notify(9, riepilogo)
+        }
     }
 
     class AvvisiWorker(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
@@ -99,6 +124,8 @@ object Avvisi {
             } catch (e: Exception) {
                 return Result.retry()
             }
+            Prossima.salva(ctx, d)
+            EuganeoWidget().updateAll(ctx)
             val sp = ctx.getSharedPreferences("euganeo_avvisi", Context.MODE_PRIVATE)
             val visti = sp.getStringSet("visti", null)
             val fatti = sp.getStringSet("fatti", emptySet())!!.toSet()
@@ -112,7 +139,7 @@ object Avvisi {
                 }
             }
             val promemoria = scadenze(d, LocalDate.now(TZ), fatti)
-            promemoria.forEachIndexed { i, p -> invia(ctx, 20 + i, p.titolo, p.testo) }
+            promemoria.forEachIndexed { i, p -> invia(ctx, 20 + i, p.titolo, p.testo, scadenza = true, oggi = p.titolo.endsWith("oggi")) }
 
             sp.edit().putStringSet("visti", tutti).putStringSet("fatti", fatti + promemoria.map { it.chiave }).apply()
             return Result.success()

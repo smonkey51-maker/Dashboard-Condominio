@@ -67,10 +67,10 @@ fun IconTile(kind: Kind, size: Dp = 40.dp) {
 fun Chip(text: String) {
     val (bg, fg, border) = when (text) {
         "Scadenza futura" -> Triple(Palette.TerracottaContainer, Palette.OnTerracottaContainer, null)
-        "Da verificare" -> Triple(Palette.ChipNeutral, Color(0xFF2E4A40), Palette.Outline)
-        "Scadenza superata" -> Triple(Color(0xFFF0EBE2), Palette.Terracotta, null)
+        "Da verificare" -> Triple(Palette.ChipNeutral, Palette.Ink, Palette.Outline)
+        "Scadenza superata" -> Triple(Palette.ChipNeutral, Palette.Terracotta, null)
         "Pagamento confermato" -> Triple(Palette.ChipDone, Palette.Primary, null)
-        else -> Triple(Palette.SageContainer, Color(0xFF2E4A40), null)
+        else -> Triple(Palette.SageContainer, Palette.Ink, null)
     }
     Text(
         text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1,
@@ -82,8 +82,8 @@ fun Chip(text: String) {
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.Card)
-            .border(BorderStroke(1.dp, Palette.Rule), RoundedCornerShape(16.dp)),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.Card)
+            .border(BorderStroke(1.dp, Palette.Rule), RoundedCornerShape(20.dp)),
     ) { content() }
 }
 
@@ -135,12 +135,12 @@ fun BlockHead(title: String, action: String? = null, onAction: () -> Unit = {}) 
 @Composable
 fun Tile(@DrawableRes icon: Int, count: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Palette.Card).border(1.dp, Palette.Rule, RoundedCornerShape(14.dp))
+        modifier.clip(RoundedCornerShape(20.dp)).background(Palette.Card).border(1.dp, Palette.Rule, RoundedCornerShape(20.dp))
             .clickable(onClick = onClick).heightIn(min = 84.dp).padding(horizontal = 4.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Ico(icon, Palette.Primary, 24.dp)
-        Text(count.toString(), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary)
+        Text(count.toString(), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
         Text(label, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
@@ -176,26 +176,26 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onLogout: (
     }
 }
 
-/** Barra in basso con le cinque sezioni, la voce attiva è piena e sottolineata. */
+/** Barra in basso Material 3: la voce attiva ha la pillola animata e l'icona piena; un tocco leggero conferma il cambio. */
 @Composable
 fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Palette.Card)
-            .border(BorderStroke(1.dp, Palette.Rule), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).navigationBarsPadding(),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
-            items.forEachIndexed { i, it ->
-                val active = i == selected
-                val tint = if (active) Palette.Primary else Palette.Muted
-                Column(
-                    Modifier.weight(1f).heightIn(min = 52.dp).clickable { onSelect(i) }.padding(top = 6.dp, bottom = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Ico(if (active && it.activeIcon != null) it.activeIcon else it.icon, tint, 24.dp)
-                    Text(it.label, fontSize = 12.sp, color = tint, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                    Box(Modifier.padding(top = 1.dp).fillMaxWidth(.8f).height(3.dp).clip(RoundedCornerShape(3.dp)).background(if (active) Palette.Primary else Color.Transparent))
-                }
-            }
+    val tocco = androidx.compose.ui.platform.LocalHapticFeedback.current
+    androidx.compose.material3.NavigationBar(containerColor = Palette.Card, tonalElevation = 0.dp) {
+        items.forEachIndexed { i, it ->
+            val active = i == selected
+            androidx.compose.material3.NavigationBarItem(
+                selected = active,
+                onClick = {
+                    if (!active) tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
+                    onSelect(i)
+                },
+                icon = { Ico(if (active && it.activeIcon != null) it.activeIcon else it.icon, if (active) Palette.Primary else Palette.Muted, 24.dp) },
+                label = { Text(it.label, fontSize = 12.sp, maxLines = 1, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal) },
+                alwaysShowLabel = true,
+                colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                    indicatorColor = Palette.SageContainer, selectedTextColor = Palette.Primary, unselectedTextColor = Palette.Muted,
+                ),
+            )
         }
     }
 }

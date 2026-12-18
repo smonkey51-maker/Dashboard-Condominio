@@ -15,6 +15,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:theme="@style/Theme.Euganeo.Splash"
             android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -28,6 +29,17 @@
                 <data android:scheme="app.euganeo.casa" android:host="login" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".EuganeoWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/euganeo_widget_info" />
+        </receiver>
 
         <receiver
             android:name=".InstallReceiver"
