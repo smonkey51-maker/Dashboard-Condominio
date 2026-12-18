@@ -170,6 +170,16 @@ function decode(data?: string | null) {
   return data ? Buffer.from(data, "base64url").toString("utf8") : "";
 }
 
+// Molte email hanno una parte "testo semplice" che è solo un segnaposto ("usa un visualizzatore HTML…"):
+// in quel caso il contenuto vero è nella parte HTML.
+const SEGNAPOSTO = /visualizzatore\s+html|html\s+compatibile|enable\s+html|view\s+(this\s+)?(message|email)|non\s+(riesci|si\s+vede)|can'?t\s+see\s+this/i;
+function sceglieTesto(plain: string, daHtml: () => string): string {
+  const semplice = plain.trim();
+  if (semplice && !(semplice.length < 300 && SEGNAPOSTO.test(semplice))) return semplice;
+  const ricavato = daHtml();
+  return ricavato.trim() || semplice;
+}
+
 function bodyText(part: MessagePart | undefined): string {
   if (!part) return "";
   const plain: string[] = [];
@@ -180,7 +190,7 @@ function bodyText(part: MessagePart | undefined): string {
     for (const child of p.parts || []) walk(child);
   };
   walk(part);
-  const text = plain.join("\n").trim() || html.join("\n").replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&euro;/g, "€").replace(/&amp;/g, "&");
+  const text = sceglieTesto(plain.join("\n"), () => html.join("\n").replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&euro;/g, "€").replace(/&amp;/g, "&"));
   return text.replace(/[ \t\r\f]+/g, " ").slice(0, 20000);
 }
 
@@ -202,7 +212,7 @@ export async function fetchEmailSections(messageId: string): Promise<EmailSectio
     for (const child of p.parts || []) walk(child);
   };
   if (payload) walk(payload);
-  const body = paragraphs(plain.join("\n").trim() || html.map(htmlToText).join("\n"));
+  const body = paragraphs(sceglieTesto(plain.join("\n"), () => html.map(htmlToText).join("\n")));
   if (body.length) sections.push({ title: "Testo dell’email", paragraphs: body });
   const pdfs = attachmentList(payload).filter((a) => (/pdf/i.test(a.mime) || /\.pdf$/i.test(a.filename)) && a.size <= 3 * 1024 * 1024).slice(0, 2);
   for (const att of pdfs) {
