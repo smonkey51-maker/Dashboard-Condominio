@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -68,7 +69,7 @@ private fun Contenuto(dato: Prossima.Dato?) {
     val primario = ColorProvider(day = Color(0xFF18372F), night = Color(0xFFA9D3BF))
     val urgente = ColorProvider(day = Color(0xFF8F4F34), night = Color(0xFFE2A184))
     Column(
-        GlanceModifier.fillMaxSize().background(fondo).cornerRadius(24.dp).padding(16.dp).clickable(actionStartActivity<MainActivity>()),
+        GlanceModifier.fillMaxSize().background(fondo).cornerRadius(24.dp).padding(16.dp).clickable(actionStartActivity(android.content.Intent(LocalContext.current, MainActivity::class.java))),
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) {
         if (dato == null) {
