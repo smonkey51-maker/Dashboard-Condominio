@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -183,7 +184,7 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     androidx.compose.material3.NavigationBar(containerColor = Palette.Card, tonalElevation = 0.dp) {
         items.forEachIndexed { i, it ->
             val active = i == selected
-            androidx.compose.material3.NavigationBarItem(
+            NavigationBarItem(
                 selected = active,
                 onClick = {
                     if (!active) tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
