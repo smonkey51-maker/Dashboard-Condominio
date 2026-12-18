@@ -136,12 +136,12 @@ fun BlockHead(title: String, action: String? = null, onAction: () -> Unit = {}) 
 fun Tile(@DrawableRes icon: Int, count: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).background(Palette.Card).border(1.dp, Palette.Rule, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick).heightIn(min = 84.dp).padding(horizontal = 8.dp, vertical = 12.dp),
+            .clickable(onClick = onClick).heightIn(min = 84.dp).padding(horizontal = 4.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Ico(icon, Palette.Primary, 24.dp)
         Text(count.toString(), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary)
-        Text(label, fontSize = 13.sp, lineHeight = 17.sp, color = Palette.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(label, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

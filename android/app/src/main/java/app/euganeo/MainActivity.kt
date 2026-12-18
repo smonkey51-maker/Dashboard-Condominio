@@ -184,7 +184,7 @@ private enum class Tab(val bar: BarItem) {
     Payments(BarItem("Pagamenti", R.drawable.ic_coin)),
     Meetings(BarItem("Assemblee", R.drawable.ic_users)),
     Docs(BarItem("Documenti", R.drawable.ic_file)),
-    Comms(BarItem("Comunicazioni", R.drawable.ic_bell)),
+    Comms(BarItem("Avvisi", R.drawable.ic_bell)),
 }
 
 private fun kindOf(label: String) = when (label) {
