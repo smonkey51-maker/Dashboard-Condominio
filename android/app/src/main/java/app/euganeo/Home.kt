@@ -1,7 +1,6 @@
 package app.euganeo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -102,7 +102,7 @@ internal fun Panoramica(
 @Composable
 private fun Riquadro(onClick: () -> Unit, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.Card).border(1.dp, Palette.Rule, RoundedCornerShape(28.dp)).clickable(onClick = onClick).padding(22.dp),
+        Modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Palette.Card).clickable(onClick = onClick).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -129,7 +129,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
             Text("Da pagare", fontSize = 15.sp, color = Palette.Muted)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(euro(p.totale), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1)
+                    Text(euro(p.totale), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1, style = Tabellari)
                     Text(
                         (prima.due?.let { "entro il ${day(it)}" } ?: "scadenza da verificare") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
                         fontSize = 15.sp, color = Palette.Ink,
@@ -150,18 +150,15 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
 
 @Composable
 private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.Card).border(1.dp, Palette.Rule, RoundedCornerShape(28.dp)).padding(vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onTutte).heightIn(min = 56.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onTutte).heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when (nuove.size) { 0 -> "Nessuna nuova comunicazione"; 1 -> "1 nuova comunicazione"; else -> "${nuove.size} nuove comunicazioni" },
                 Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
             )
             Ico(R.drawable.ic_chevron, Palette.Sage, 20.dp)
         }
-        nuove.take(3).forEach { e ->
-            RowDivider()
-            ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
-        }
+        nuove.take(3).forEach { e -> ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) }
     }
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -53,7 +54,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, contenuto: LazyListScop
         LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(titolo, fontSize = 32.sp, lineHeight = 36.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, color = Palette.Primary)
+                    Text(titolo, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
                     if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
                 }
             }
@@ -77,7 +78,7 @@ private fun LazyListScope.sezione(titolo: String?, voci: List<Entry>, vuoto: Str
     if (titolo != null) item { Text(titolo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, modifier = Modifier.padding(top = 8.dp)) }
     if (nota != null) item { Text(nota, fontSize = 13.5.sp, lineHeight = 19.sp, color = Palette.Muted) }
     if (voci.isEmpty()) item { Text(vuoto!!, color = Palette.Muted) }
-    else item { RowsCard { voci.forEachIndexed { i, e -> if (i > 0) RowDivider(); riga(e) } } }
+    else item { RowsCard { voci.forEachIndexed { i, e -> riga(e) } } }
 }
 
 private fun plurale(n: Int, uno: String, tanti: String) = if (n == 1) "1 $uno" else "$n $tanti"
@@ -85,6 +86,13 @@ private fun plurale(n: Int, uno: String, tanti: String) = if (n == 1) "1 $uno" e
 private fun Entry.contiene(testo: String): Boolean {
     val t = testo.trim()
     return t.isEmpty() || listOfNotNull(title, subject, summary).any { it.contains(t, ignoreCase = true) }
+}
+
+/** La riga dei filtri esce dal margine della pagina, così le pillole scorrono fino al bordo dello schermo. */
+private fun Modifier.finoAiBordi(): Modifier = layout { misurabile, vincoli ->
+    val margine = 20.dp.roundToPx()
+    val p = misurabile.measure(vincoli.copy(minWidth = vincoli.maxWidth + margine * 2, maxWidth = vincoli.maxWidth + margine * 2))
+    layout(vincoli.maxWidth, p.height) { p.place(-margine, 0) }
 }
 
 /** Ai lati i filtri sfumano invece di tagliarsi di netto. */
@@ -226,7 +234,7 @@ fun Documenti(tutti: List<Entry>, onOpen: (Entry) -> Unit) {
     Pagina("Documenti", plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "") {
         item { Cerca(testo, "Cerca per titolo o contenuto") { testo = it } }
         item {
-            LazyRow(Modifier.sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+            LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
                 item { Tendina("Tutti gli anni", anno, tutti.map { it.year }.filter { it > 0 }.distinct().sortedDescending().map { it.toString() }) { anno = it } }
                 item { Tendina("Tutte le tipologie", tipo, tutti.map { it.label }.distinct().sorted()) { tipo = it } }
                 item { Tendina("Più recenti", ordine, listOf("Meno recenti", "Titolo A–Z")) { ordine = it } }
@@ -253,7 +261,7 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
     Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni")) {
         item { Cerca(testo, "Cerca nelle comunicazioni") { testo = it } }
         item {
-            LazyRow(Modifier.sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+            LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
                 item { FilterChip(gruppo == null, { gruppo = null }, { Text("Tutte") }) }
                 items(GRUPPI.map { it.first }) { g -> FilterChip(gruppo == g, { gruppo = g }, { Text(g) }) }
             }

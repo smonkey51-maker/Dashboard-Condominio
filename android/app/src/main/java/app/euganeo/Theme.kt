@@ -1,19 +1,24 @@
 package app.euganeo
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.material3.Typography
 import androidx.compose.ui.unit.dp
 
-/** Le tinte del sito, in due versioni: avorio, verde bosco, salvia e terracotta di giorno; bosco profondo di notte. */
+/** Le tinte del sito, in versione chiara: bianco sporco, verde bosco, salvia e terracotta. */
 class Tinte(
     val background: Color, val ink: Color, val muted: Color, val primary: Color, val band: Color, val card: Color,
     val rule: Color, val outline: Color, val sage: Color, val sageContainer: Color, val terracotta: Color,
@@ -22,19 +27,11 @@ class Tinte(
 )
 
 private val Giorno = Tinte(
-    background = Color(0xFFF5F2EC), ink = Color(0xFF1E2B26), muted = Color(0xFF5B6F66), primary = Color(0xFF18372F),
-    band = Color(0xFF0F3D34), card = Color(0xFFFFFCF8), rule = Color(0xFFDDD7CC), outline = Color(0xFFBDB6A8),
+    background = Color(0xFFF6F7F6), ink = Color(0xFF1E2B26), muted = Color(0xFF5B6F66), primary = Color(0xFF2E5A44),
+    band = Color(0xFF0F3D34), card = Color(0xFFFFFFFF), rule = Color(0xFFE6E8E6), outline = Color(0xFFBDB6A8),
     sage = Color(0xFF73877D), sageContainer = Color(0xFFE8EDE9), terracotta = Color(0xFF8F4F34),
     terracottaContainer = Color(0xFFF4E3DA), onTerracottaContainer = Color(0xFF5E331F), accent = Color(0xFFC48C70),
     chipNeutral = Color(0xFFE9E3D8), chipDone = Color(0xFFE1E9E4), error = Color(0xFFA63A2B), dot = Color(0xFF28B382),
-)
-
-private val Notte = Tinte(
-    background = Color(0xFF0D1512), ink = Color(0xFFE6ECE8), muted = Color(0xFF9DB0A6), primary = Color(0xFFA9D3BF),
-    band = Color(0xFF0F3D34), card = Color(0xFF15201C), rule = Color(0xFF273630), outline = Color(0xFF4A5C53),
-    sage = Color(0xFF8FA89B), sageContainer = Color(0xFF1E2D27), terracotta = Color(0xFFE2A184),
-    terracottaContainer = Color(0xFF3A2218), onTerracottaContainer = Color(0xFFF4D5C6), accent = Color(0xFFC48C70),
-    chipNeutral = Color(0xFF24312B), chipDone = Color(0xFF1E2D27), error = Color(0xFFFF8A7A), dot = Color(0xFF28B382),
 )
 
 private val LocalTinte = staticCompositionLocalOf { Giorno }
@@ -61,17 +58,28 @@ object Palette {
     val Dot: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.dot
 }
 
-private fun schema(t: Tinte, scuro: Boolean) = if (scuro) darkColorScheme(
-    background = t.background, onBackground = t.ink, surface = t.background, onSurface = t.ink,
-    surfaceVariant = t.sageContainer, onSurfaceVariant = t.muted, primary = t.primary, onPrimary = t.background,
-    outline = t.outline, error = t.error,
-    surfaceContainerLow = t.card, surfaceContainer = t.card, surfaceContainerHigh = t.card, surfaceContainerHighest = t.sageContainer, secondaryContainer = t.sageContainer, onSecondaryContainer = t.ink,
-) else lightColorScheme(
+private fun schema(t: Tinte) = lightColorScheme(
     background = t.background, onBackground = t.ink, surface = t.background, onSurface = t.ink,
     surfaceVariant = t.sageContainer, onSurfaceVariant = t.muted, primary = t.primary, onPrimary = t.card,
     outline = t.outline, error = t.error,
     surfaceContainerLow = t.card, surfaceContainer = t.card, surfaceContainerHigh = t.card, surfaceContainerHighest = t.sageContainer, secondaryContainer = t.sageContainer, onSecondaryContainer = t.ink,
 )
+
+/** Un solo carattere in tutta l'app: Plus Jakarta Sans (OFL), incorporato come font variabile. */
+@OptIn(ExperimentalTextApi::class)
+private val Jakarta = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map {
+        Font(R.font.jakarta, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
+
+private val Caratteri = Typography().run {
+    fun TextStyle.j() = copy(fontFamily = Jakarta)
+    Typography(
+        displayLarge.j(), displayMedium.j(), displaySmall.j(), headlineLarge.j(), headlineMedium.j(), headlineSmall.j(),
+        titleLarge.j(), titleMedium.j(), titleSmall.j(), bodyLarge.j(), bodyMedium.j(), bodySmall.j(), labelLarge.j(), labelMedium.j(), labelSmall.j(),
+    )
+}
 
 /** Angoli morbidi su tutti i componenti, come nelle schede. */
 private val Forme = Shapes(
@@ -79,11 +87,10 @@ private val Forme = Shapes(
     medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Sempre chiaro: testi e documenti si leggono meglio. Di scuro resta solo la testata col palazzo. */
 @Composable
 fun EuganeoTheme(content: @Composable () -> Unit) {
-    val scuro = isSystemInDarkTheme()
-    val t = if (scuro) Notte else Giorno
-    CompositionLocalProvider(LocalTinte provides t) {
-        MaterialTheme(colorScheme = schema(t, scuro), shapes = Forme, content = content)
+    CompositionLocalProvider(LocalTinte provides Giorno) {
+        MaterialTheme(colorScheme = schema(Giorno), shapes = Forme, typography = Caratteri, content = content)
     }
 }
