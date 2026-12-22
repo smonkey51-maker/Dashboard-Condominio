@@ -200,7 +200,7 @@ private fun LoginScreen(site: String, busy: Boolean, onStart: () -> Unit, onChan
 }
 
 private enum class Tab(val bar: BarItem) {
-    Home(BarItem("Panoramica", R.drawable.ic_home, R.drawable.ic_home_filled)),
+    Home(BarItem("Home", R.drawable.ic_home, R.drawable.ic_home_filled)),
     Payments(BarItem("Pagamenti", R.drawable.ic_coin)),
     Meetings(BarItem("Assemblee", R.drawable.ic_users)),
     Docs(BarItem("Documenti", R.drawable.ic_file)),

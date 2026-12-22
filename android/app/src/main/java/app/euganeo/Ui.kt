@@ -1,6 +1,9 @@
 package app.euganeo
 
 import androidx.annotation.DrawableRes
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBar
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
@@ -177,41 +180,26 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: 
     }
 }
 
-/**
- * Barra di navigazione flottante (Android 16): una pillola scorre sotto la voce attiva. Le voci non cambiano
- * misura e la pillola si legge solo in fase di disegno, quindi il movimento non ridisegna la schermata.
- */
+/** La barra di navigazione di Material 3, bianca, con la pillola tenue sotto l'icona attiva. */
 @Composable
 fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     val tocco = LocalHapticFeedback.current
-    val posizione = animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow), label = "pillola")
-    val pillola = Palette.SageContainer
-    Box(Modifier.fillMaxWidth().background(Palette.Background).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().shadow(8.dp, CircleShape).clip(CircleShape).background(Palette.Card)
-                .border(1.dp, Palette.Rule, CircleShape).padding(6.dp)
-                .drawBehind {
-                    val larghezza = size.width / items.size
-                    drawRoundRect(pillola, Offset(posizione.value * larghezza, 0f), Size(larghezza, size.height), CornerRadius(size.height / 2f))
-                }
-                .selectableGroup(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { i, voce ->
-                val attiva = i == selected
-                val tinta by animateColorAsState(if (attiva) Palette.Primary else Palette.Muted, tween(200), label = "tinta")
-                Column(
-                    Modifier.weight(1f).height(54.dp).clip(CircleShape)
-                        .selectable(selected = attiva, role = Role.Tab) {
-                            if (!attiva) tocco.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            onSelect(i)
-                        },
-                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Ico(if (attiva && voce.activeIcon != null) voce.activeIcon else voce.icon, tinta, 22.dp)
-                    Text(voce.label, Modifier.padding(top = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
-            }
+    NavigationBar(containerColor = Palette.Card, tonalElevation = 3.dp) {
+        items.forEachIndexed { i, voce ->
+            val attiva = i == selected
+            NavigationBarItem(
+                selected = attiva,
+                onClick = {
+                    if (!attiva) tocco.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onSelect(i)
+                },
+                icon = { Icon(painterResource(if (attiva && voce.activeIcon != null) voce.activeIcon else voce.icon), null, Modifier.size(22.dp)) },
+                label = { Text(voce.label, fontSize = 11.sp, fontWeight = if (attiva) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Palette.Primary, selectedTextColor = Palette.Primary, indicatorColor = Palette.SageContainer,
+                    unselectedIconColor = Palette.Muted, unselectedTextColor = Palette.Muted,
+                ),
+            )
         }
     }
 }

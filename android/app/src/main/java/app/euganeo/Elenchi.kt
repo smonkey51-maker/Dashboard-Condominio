@@ -3,6 +3,12 @@ package app.euganeo
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,9 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,15 +129,45 @@ private fun Bonifico(iban: String) {
         onDispose { finestra?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
     Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Bonifico condominiale", fontSize = 13.sp, color = Palette.Muted)
-            Text(if (mostrato) iban.replace(" ", "").chunked(4).joinToString(" ") else nascondi(iban), fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = Palette.Ink)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ mostrato = !mostrato }, Modifier.heightIn(min = 44.dp)) { Text(if (mostrato) "Nascondi" else "Mostra") }
-                OutlinedButton({
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
-                    toast(context, "IBAN completo copiato")
-                }, Modifier.heightIn(min = 44.dp)) { Text("Copia IBAN") }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("IBAN per il bonifico", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.Muted)
+                TextButton({ mostrato = !mostrato }, Modifier.heightIn(min = 48.dp)) { Text(if (mostrato) "Nascondi" else "Mostra") }
+            }
+            Text(
+                if (mostrato) iban.replace(" ", "").chunked(4).joinToString(" ") else nascondi(iban),
+                style = Tabellari, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
+            )
+            FilledTonalButton({
+                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
+                toast(context, "IBAN completo copiato")
+            }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Text("Copia IBAN", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+/** Una rata: titolo, scadenza e stato a sinistra, importo a destra. */
+@Composable
+private fun Rata(e: Entry, onClick: () -> Unit) {
+    val pagata = e.paid || e.label == "Pagamento confermato"
+    val (stato, fondo, tinta) = when {
+        pagata -> Triple("Pagato", Color(0xFFE6F4EA), Color(0xFF1E7E34))
+        e.section == "arrivo" && daPagare(e) -> Triple("Da pagare", Color(0xFFFCE8E6), Color(0xFFC5221F))
+        else -> Triple(e.label, Palette.ChipNeutral, Palette.Ink)
+    }
+    Card(Modifier.clickable(onClick = onClick)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(e.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                e.due?.let { Text("Scadenza: ${short(it)}", fontSize = 13.5.sp, color = Palette.Muted) }
+                if (stato.isNotBlank()) Text(
+                    stato, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tinta, maxLines = 1,
+                    modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).background(fondo).padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                e.amount?.let { Text(it, style = Tabellari, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, maxLines = 1) }
+                Ico(R.drawable.ic_chevron, Palette.Muted, 20.dp)
             }
         }
     }
@@ -149,18 +182,16 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
         tutti.count { it.section == "storico" } to "nello storico",
     ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" } + " · dati letti dalle email, non da estratti conto"
     val visibili = if (solo) tutti.filter(::daPagare) else tutti
-    val riga: @Composable (Entry) -> Unit = { e ->
-        ListRow(
-            Kind.Payment, e.title, e.due?.let { "Scadenza ${short(it)}" }, { onOpen(e) }, chip = e.label.ifBlank { null }, side = e.amount,
-            muted = e.section != "arrivo",
-        )
-    }
+    val riga: @Composable (Entry) -> Unit = { e -> Rata(e) { onOpen(e) } }
     Pagina("Pagamenti", sottotitolo) {
         if (d.iban.isNotBlank()) item { Bonifico(d.iban) }
         item {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Solo da pagare", Modifier.weight(1f), color = Palette.Ink, fontSize = 15.sp)
-                Switch(checked = solo, onCheckedChange = { solo = it })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (solo) "Scadenze aperte" else "Tutte le rate", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                FilterChip(
+                    solo, { solo = !solo }, { Text("Solo da pagare") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card),
+                )
             }
         }
         sezione("In arrivo", visibili.filter { it.section == "arrivo" }, "Nessuna scadenza in arrivo.", riga = riga)
