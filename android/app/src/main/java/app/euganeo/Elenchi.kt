@@ -3,6 +3,7 @@ package app.euganeo
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
@@ -55,18 +55,33 @@ import androidx.compose.ui.unit.sp
 
 // Le quattro schede, con le stesse sezioni e gli stessi filtri delle pagine del sito.
 
+/**
+ * Una sezione in una schermata sola: titolo, comandi e le voci che ci stanno. Le altre si aprono con
+ * "Vedi tutto", in una pagina che scorre.
+ */
 @Composable
-private fun Pagina(titolo: String, sottotitolo: String?, contenuto: LazyListScope.() -> Unit) {
+private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, testa: @Composable () -> Unit = {}) {
+    var tutto by rememberSaveable { mutableStateOf(false) }
+    BackHandler(tutto) { tutto = false }
+    val intestazione: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(titolo, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
+            if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
-        LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(titolo, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
-                    if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
-                }
+        if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { TextButton({ tutto = false }, Modifier.heightIn(min = 48.dp)) { Text("← Indietro", fontWeight = FontWeight.SemiBold) } }
+            item { intestazione() }
+            item { testa() }
+            items(pezzi.size) { pezzi[it].contenuto() }
+        } else UnaSchermata {
+            Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                intestazione()
+                testa()
+                QuantoBasta(pezzi, Modifier.weight(1f).fillMaxWidth()) { VediTutto("Vedi tutto") { tutto = true } }
             }
-            contenuto()
         }
     }
 }
@@ -80,13 +95,17 @@ private fun Modifier.sfumaCima(): Modifier = this
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = alto), size = size.copy(height = alto), blendMode = BlendMode.DstIn)
     }
 
-/** Una sezione con il suo titolo e le righe in una scheda; senza righe mostra `vuoto`, se c'è. */
-private fun LazyListScope.sezione(titolo: String?, voci: List<Entry>, vuoto: String? = null, nota: String? = null, riga: @Composable (Entry) -> Unit) {
-    if (voci.isEmpty() && vuoto == null) return
-    if (titolo != null) item { Text(titolo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, modifier = Modifier.padding(top = 8.dp)) }
-    if (nota != null) item { Text(nota, fontSize = 13.5.sp, lineHeight = 19.sp, color = Palette.Muted) }
-    if (voci.isEmpty()) item { Text(vuoto!!, color = Palette.Muted) }
-    else item { RowsCard { voci.forEachIndexed { i, e -> riga(e) } } }
+/** Titolo ed eventuale nota di un gruppo, poi una riga per voce; senza voci mostra `vuoto`, se c'è. */
+private fun sezione(titolo: String?, voci: List<Entry>, vuoto: String? = null, nota: String? = null, riga: @Composable (Entry) -> Unit): List<Pezzo> {
+    if (voci.isEmpty() && vuoto == null) return emptyList()
+    val testa = if (titolo == null && nota == null) emptyList() else listOf(Pezzo(titolo = true) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (titolo != null) Text(titolo, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
+            if (nota != null) Text(nota, fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Muted)
+        }
+    })
+    val righe = if (voci.isEmpty()) listOf(Pezzo { Text(vuoto!!, color = Palette.Muted) }) else voci.map { e -> Pezzo { riga(e) } }
+    return testa + righe
 }
 
 private fun plurale(n: Int, uno: String, tanti: String) = if (n == 1) "1 $uno" else "$n $tanti"
@@ -145,19 +164,21 @@ private fun Bonifico(iban: String) {
         onDispose { finestra?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
     Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("IBAN per il bonifico", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.Muted)
                 TextButton({ mostrato = !mostrato }, Modifier.heightIn(min = 48.dp)) { Text(if (mostrato) "Nascondi" else "Mostra") }
             }
-            Text(
-                if (mostrato) iban.replace(" ", "").chunked(4).joinToString(" ") else nascondi(iban),
-                style = Tabellari, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
-            )
-            FilledTonalButton({
-                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
-                toast(context, "IBAN completo copiato")
-            }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Text("Copia IBAN", fontWeight = FontWeight.SemiBold) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (mostrato) iban.replace(" ", "").chunked(4).joinToString(" ") else nascondi(iban),
+                    Modifier.weight(1f), style = Tabellari, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
+                )
+                FilledTonalButton({
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
+                    toast(context, "IBAN completo copiato")
+                }, Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Text("Copia", fontWeight = FontWeight.SemiBold) }
+            }
         }
     }
 }
@@ -196,26 +217,21 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
     val sottotitolo = if (tutti.isEmpty()) "Nessuna scadenza rilevata" else listOf(
         tutti.count { it.section == "arrivo" } to "in arrivo", tutti.count { it.section == "superata" } to "da controllare",
         tutti.count { it.section == "storico" } to "nello storico",
-    ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" } + " · dati letti dalle email, non da estratti conto"
+    ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" } + " · letti dalle email"
     val visibili = if (solo) tutti.filter(::daPagare) else tutti
     val riga: @Composable (Entry) -> Unit = { e -> Rata(e) { onOpen(e) } }
-    Pagina("Pagamenti", sottotitolo) {
-        if (d.iban.isNotBlank()) item { Bonifico(d.iban) }
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (solo) "Scadenze aperte" else "Tutte le rate", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-                FilterChip(
-                    solo, { solo = !solo }, { Text("Solo da pagare") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card),
-                )
-            }
-        }
-        sezione("In arrivo", visibili.filter { it.section == "arrivo" }, "Nessuna scadenza in arrivo.", riga = riga)
-        sezione(
-            "Scadenza superata", visibili.filter { it.section == "superata" },
-            nota = "La data è passata, ma questo non significa che il pagamento manchi: l’app non ha una prova di pagamento. Verifica con il tuo estratto conto.", riga = riga,
-        )
+    val pezzi = sezione("In arrivo", visibili.filter { it.section == "arrivo" }, "Nessuna scadenza in arrivo.", riga = riga) +
+        sezione("Scadenza superata", visibili.filter { it.section == "superata" }, nota = "Data passata: controlla l’estratto conto.", riga = riga) +
         sezione("Storico", visibili.filter { it.section == "storico" }, riga = riga)
+    Pagina("Pagamenti", sottotitolo, pezzi) {
+        if (d.iban.isNotBlank()) Bonifico(d.iban)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (solo) "Scadenze aperte" else "Tutte le rate", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+            FilterChip(
+                solo, { solo = !solo }, { Text("Solo da pagare") },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card),
+            )
+        }
     }
 }
 
@@ -230,26 +246,25 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     }
     val sottotitolo = (if (prossime.isEmpty()) "Nessuna assemblea in programma" else "${prossime.size} in programma") +
         if (storico.isEmpty()) "" else " · ${storico.size} nello storico"
-    Pagina("Assemblee", sottotitolo) {
-        prossime.firstOrNull()?.let { e ->
-            item {
-                Card(Modifier.clickable { onOpen(e) }) {
-                    Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        IconTile(Kind.Meeting, 44.dp)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted)
-                            Text(quando(e), fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-                            Text(listOfNotNull(e.title, e.location).joinToString(" · "), fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
-                            if (!e.whenKnown) Chip("Da verificare")
-                        }
+    val inEvidenza = prossime.take(1).map { e ->
+        Pezzo {
+            Card(Modifier.clickable { onOpen(e) }) {
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    IconTile(Kind.Meeting, 44.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted)
+                        Text(quando(e), fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                        Text(listOfNotNull(e.title, e.location).joinToString(" · "), fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
+                        if (!e.whenKnown) Chip("Da verificare")
                     }
                 }
             }
         }
-        sezione("In programma", prossime.drop(1), riga = riga)
-        sezione("Storico", storico, "Nessuna assemblea passata rilevata.", riga = riga)
-        sezione("Verbali", verbali) { e -> ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) }
     }
+    val pezzi = inEvidenza + sezione("In programma", prossime.drop(1), riga = riga) +
+        sezione("Storico", storico, "Nessuna assemblea passata rilevata.", riga = riga) +
+        sezione("Verbali", verbali) { e -> ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) }
+    Pagina("Assemblee", sottotitolo, pezzi)
 }
 
 /** Un filtro a pillola: bianco senza bordo, verde pieno quando è scelto. */
@@ -290,19 +305,17 @@ fun Documenti(tutti: List<Entry>, onOpen: (Entry) -> Unit) {
         else -> filtrati
     }
     val filtrando = testo.isNotBlank() || anno != null || tipo != null
-    Pagina("Documenti", plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "") {
-        item { Cerca(testo, "Cerca per titolo o contenuto") { testo = it } }
-        item {
-            LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
-                item { Tendina("Tutti gli anni", anno, tutti.map { it.year }.filter { it > 0 }.distinct().sortedDescending().map { it.toString() }) { anno = it } }
-                item { Tendina("Tutte le tipologie", tipo, tutti.map { it.label }.distinct().sorted()) { tipo = it } }
-                item { Tendina("Più recenti", ordine, listOf("Meno recenti", "Titolo A–Z")) { ordine = it } }
-            }
-        }
-        if (filtrando) item { TextButton({ testo = ""; anno = null; tipo = null }) { Text("Azzera filtri") } }
-        sezione(null, visibili, "Nessun documento corrisponde alla ricerca.") { e ->
-            val n = e.attachments.size
-            ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, side = if (n > 0) "$n allegat${if (n == 1) "o" else "i"}" else null)
+    val pezzi = sezione(null, visibili, "Nessun documento corrisponde alla ricerca.") { e ->
+        val n = e.attachments.size
+        ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, side = if (n > 0) "$n allegat${if (n == 1) "o" else "i"}" else null)
+    }
+    Pagina("Documenti", plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "", pezzi) {
+        Cerca(testo, "Cerca per titolo o contenuto") { testo = it }
+        LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
+            item { Tendina("Tutti gli anni", anno, tutti.map { it.year }.filter { it > 0 }.distinct().sortedDescending().map { it.toString() }) { anno = it } }
+            item { Tendina("Tutte le tipologie", tipo, tutti.map { it.label }.distinct().sorted()) { tipo = it } }
+            item { Tendina("Più recenti", ordine, listOf("Meno recenti", "Titolo A–Z")) { ordine = it } }
+            if (filtrando) item { TextButton({ testo = ""; anno = null; tipo = null }) { Text("Azzera filtri") } }
         }
     }
 }
@@ -317,16 +330,14 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
     var gruppo by rememberSaveable { mutableStateOf<String?>(null) }
     val kinds = GRUPPI.firstOrNull { it.first == gruppo }?.second
     val visibili = tutte.filter { it.contiene(testo) && (kinds == null || it.kind in kinds) }
-    Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni")) {
-        item { Cerca(testo, "Cerca nelle comunicazioni") { testo = it } }
-        item {
-            LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
-                item { Pillolina(gruppo == null, "Tutte") { gruppo = null } }
-                items(GRUPPI.map { it.first }) { g -> Pillolina(gruppo == g, g) { gruppo = g } }
-            }
-        }
-        sezione(null, visibili, "Nessuna comunicazione corrisponde alla ricerca.") { e ->
-            ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, unread = e.unread)
+    val pezzi = sezione(null, visibili, "Nessuna comunicazione corrisponde alla ricerca.") { e ->
+        ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, unread = e.unread)
+    }
+    Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni"), pezzi) {
+        Cerca(testo, "Cerca nelle comunicazioni") { testo = it }
+        LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
+            item { Pillolina(gruppo == null, "Tutte") { gruppo = null } }
+            items(GRUPPI.map { it.first }) { g -> Pillolina(gruppo == g, g) { gruppo = g } }
         }
     }
 }
