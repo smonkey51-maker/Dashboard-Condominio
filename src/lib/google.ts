@@ -7,6 +7,7 @@ import { decryptSecret, encryptSecret } from "./crypto";
 import { classify } from "./classify";
 import { extractFromTexts, type Extracted } from "./extract";
 import { htmlToText, paragraphs } from "./emailText";
+import { DAY_MS } from "./time";
 
 const googleScopes = [
   "https://www.googleapis.com/auth/gmail.readonly",
@@ -335,8 +336,8 @@ async function fetchEvents(auth: ReturnType<typeof oauthClient>) {
     q: "Euganeo",
     singleEvents: true,
     orderBy: "startTime",
-    timeMin: new Date(now.getTime() - 730 * 86400000).toISOString(),
-    timeMax: new Date(now.getTime() + 540 * 86400000).toISOString(),
+    timeMin: new Date(now.getTime() - 730 * DAY_MS).toISOString(),
+    timeMax: new Date(now.getTime() + 540 * DAY_MS).toISOString(),
     maxResults: 250,
   });
 

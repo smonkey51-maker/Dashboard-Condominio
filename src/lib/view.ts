@@ -2,6 +2,7 @@ import { cache } from "react";
 import { dashboardData, type SyncedItem } from "./db";
 import { extractDueDate, isRata } from "./deadlines";
 import { classify } from "./classify";
+import { DAY_MS } from "./time";
 
 export const loadDashboard = cache(dashboardData);
 
@@ -17,7 +18,7 @@ export function syncLabel(iso: string) {
   const day = (x: Date) => fmt({ year: "numeric", month: "numeric", day: "numeric" }).format(x);
   const now = new Date();
   if (day(d) === day(now)) return `oggi, ${timeOf(d)}`;
-  if (day(d) === day(new Date(now.getTime() - 86400000))) return `ieri, ${timeOf(d)}`;
+  if (day(d) === day(new Date(now.getTime() - DAY_MS))) return `ieri, ${timeOf(d)}`;
   return `${fmt({ day: "numeric", month: "short" }).format(d)}, ${timeOf(d)}`;
 }
 
@@ -124,7 +125,6 @@ export const paymentStatusLabels: Record<PaymentStatus, string> = {
 };
 
 const CONFIRMED = /\b(quietanza|ricevuta di pagamento|pagamento (?:ricevuto|effettuato|confermato)|bonifico eseguito|saldato)\b/i;
-const DAY = 86400000;
 
 export type Payment = {
   item: SyncedItem;
@@ -151,7 +151,7 @@ export function paymentsOf(items: SyncedItem[]): Payment[] {
     const manual = item.note?.due ? new Date(`${item.note.due}T23:59:59`) : null;
     const due = manual && !Number.isNaN(manual.getTime()) ? manual : extractDueDate(text, item.occurred_at) ?? (found?.due ? new Date(found.due) : null);
     const status: PaymentStatus = item.note?.paid || CONFIRMED.test(text) ? "confermata" : !due ? "da-verificare" : due.getTime() >= now ? "futura" : "superata";
-    const ageDays = (now - (due ?? new Date(item.occurred_at)).getTime()) / DAY;
+    const ageDays = (now - (due ?? new Date(item.occurred_at)).getTime()) / DAY_MS;
     let section: Payment["section"] = "storico";
     if (status === "futura") section = "arrivo";
     else if (status === "da-verificare" && ageDays <= 60) section = "arrivo";

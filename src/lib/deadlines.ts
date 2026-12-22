@@ -1,3 +1,4 @@
+import { DAY_MS } from "./time";
 // Payment items only carry the email date, so the actual due date ("scadenza
 // 30/09/2026", "entro il 15 ottobre") is extracted from the subject/preview.
 
@@ -13,7 +14,7 @@ function build(day: number, month: number, year: number | undefined, sentAt: Dat
   if (y < 100) y += 2000;
   let date = new Date(y, month, day, 23, 59, 59);
   // No year given: the due date is the first one on/after the email date.
-  if (year === undefined && date.getTime() < sentAt.getTime() - 7 * 86400000) date = new Date(y + 1, month, day, 23, 59, 59);
+  if (year === undefined && date.getTime() < sentAt.getTime() - 7 * DAY_MS) date = new Date(y + 1, month, day, 23, 59, 59);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -54,5 +55,5 @@ export function extractKeywordDue(text: string, sentAtIso: string): Date | null 
   }
   if (!dates.length) return null;
   dates.sort((a, b) => a.getTime() - b.getTime());
-  return dates.find((d) => d.getTime() >= sentAt - 7 * 86400000) ?? dates[dates.length - 1];
+  return dates.find((d) => d.getTime() >= sentAt - 7 * DAY_MS) ?? dates[dates.length - 1];
 }
