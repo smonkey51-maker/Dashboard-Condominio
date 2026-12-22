@@ -32,6 +32,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -44,10 +50,10 @@ import androidx.compose.ui.unit.sp
 private fun Pagina(titolo: String, sottotitolo: String?, contenuto: LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(titolo, fontSize = 32.sp, lineHeight = 36.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, color = Palette.Primary)
+                    Text(titolo, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
                     if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
                 }
             }
@@ -55,6 +61,15 @@ private fun Pagina(titolo: String, sottotitolo: String?, contenuto: LazyListScop
         }
     }
 }
+
+/** Le righe che scorrono in alto svaniscono, invece di restare tagliate a metà. */
+private fun Modifier.sfumaCima(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val alto = 24.dp.toPx()
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = alto), size = size.copy(height = alto), blendMode = BlendMode.DstIn)
+    }
 
 /** Una sezione con il suo titolo e le righe in una scheda; senza righe mostra `vuoto`, se c'è. */
 private fun LazyListScope.sezione(titolo: String?, voci: List<Entry>, vuoto: String? = null, nota: String? = null, riga: @Composable (Entry) -> Unit) {
@@ -72,6 +87,15 @@ private fun Entry.contiene(testo: String): Boolean {
     return t.isEmpty() || listOfNotNull(title, subject, summary).any { it.contains(t, ignoreCase = true) }
 }
 
+/** Ai lati i filtri sfumano invece di tagliarsi di netto. */
+private fun Modifier.sfumaLati(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val l = 16.dp.toPx() / size.width
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, l to Color.Black, 1f - l to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }
+
 @Composable
 private fun Cerca(testo: String, suggerimento: String, onCambia: (String) -> Unit) {
     OutlinedTextField(testo, onCambia, Modifier.fillMaxWidth(), placeholder = { Text(suggerimento) }, singleLine = true)
@@ -87,6 +111,12 @@ private fun nascondi(iban: String): String {
 private fun Bonifico(iban: String) {
     val context = LocalContext.current
     var mostrato by remember { mutableStateOf(false) }
+    // Con l'IBAN in chiaro lo schermo non finisce in screenshot né nell'elenco delle app recenti.
+    if (mostrato) androidx.compose.runtime.DisposableEffect(Unit) {
+        val finestra = (context as? android.app.Activity)?.window
+        finestra?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { finestra?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Bonifico condominiale", fontSize = 13.sp, color = Palette.Muted)
@@ -95,7 +125,7 @@ private fun Bonifico(iban: String) {
                 OutlinedButton({ mostrato = !mostrato }, Modifier.heightIn(min = 44.dp)) { Text(if (mostrato) "Nascondi" else "Mostra") }
                 OutlinedButton({
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
-                    toast(context, "IBAN copiato")
+                    toast(context, "IBAN completo copiato")
                 }, Modifier.heightIn(min = 44.dp)) { Text("Copia IBAN") }
             }
         }
@@ -106,10 +136,10 @@ private fun Bonifico(iban: String) {
 fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
     var solo by rememberSaveable { mutableStateOf(false) }
     val tutti = d.payments
-    val note = tutti.count { it.due != null }
-    val daVerificare = tutti.count { it.label == "Da verificare" }
-    val sottotitolo = if (tutti.isEmpty()) "Nessuna scadenza rilevata" else
-        plurale(note, "scadenza nota", "scadenze note") + (if (daVerificare > 0) " · $daVerificare da verificare" else "") + " · dati letti dalle email, non da estratti conto"
+    val sottotitolo = if (tutti.isEmpty()) "Nessuna scadenza rilevata" else listOf(
+        tutti.count { it.section == "arrivo" } to "in arrivo", tutti.count { it.section == "superata" } to "da controllare",
+        tutti.count { it.section == "storico" } to "nello storico",
+    ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" } + " · dati letti dalle email, non da estratti conto"
     val visibili = if (solo) tutti.filter(::daPagare) else tutti
     val riga: @Composable (Entry) -> Unit = { e ->
         ListRow(
@@ -140,9 +170,9 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     val prossime = d.meetings.filter { !it.past }
     val storico = d.meetings.filter { it.past }.reversed()
     val verbali = d.documents.filter { it.subject.orEmpty().contains("verbale", true) || it.title.contains("verbale", true) }
-    val quando = { e: Entry -> if (e.whenKnown) day(e.due, e.hasTime) else "Data da verificare · email del ${short(e.date)}" }
+    val quando = { e: Entry -> if (e.whenKnown) day(e.due, e.hasTime) else "Email del ${short(e.date)}" }
     val riga: @Composable (Entry) -> Unit = { e ->
-        ListRow(Kind.Meeting, e.title, listOfNotNull(quando(e), e.location).joinToString(" · "), { onOpen(e) }, muted = e.past)
+        ListRow(Kind.Meeting, e.title, listOfNotNull(quando(e), e.location).joinToString(" · "), { onOpen(e) }, muted = e.past, chip = if (e.whenKnown) null else "Da verificare")
     }
     val sottotitolo = (if (prossime.isEmpty()) "Nessuna assemblea in programma" else "${prossime.size} in programma") +
         if (storico.isEmpty()) "" else " · ${storico.size} nello storico"
@@ -156,6 +186,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
                             Text("Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted)
                             Text(quando(e), fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
                             Text(listOfNotNull(e.title, e.location).joinToString(" · "), fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
+                            if (!e.whenKnown) Chip("Da verificare")
                         }
                     }
                 }
@@ -196,7 +227,7 @@ fun Documenti(tutti: List<Entry>, onOpen: (Entry) -> Unit) {
     Pagina("Documenti", plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "") {
         item { Cerca(testo, "Cerca per titolo o contenuto") { testo = it } }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(Modifier.sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
                 item { Tendina("Tutti gli anni", anno, tutti.map { it.year }.filter { it > 0 }.distinct().sortedDescending().map { it.toString() }) { anno = it } }
                 item { Tendina("Tutte le tipologie", tipo, tutti.map { it.label }.distinct().sorted()) { tipo = it } }
                 item { Tendina("Più recenti", ordine, listOf("Meno recenti", "Titolo A–Z")) { ordine = it } }
@@ -223,7 +254,7 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
     Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni")) {
         item { Cerca(testo, "Cerca nelle comunicazioni") { testo = it } }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(Modifier.sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
                 item { FilterChip(gruppo == null, { gruppo = null }, { Text("Tutte") }) }
                 items(GRUPPI.map { it.first }) { g -> FilterChip(gruppo == g, { gruppo = g }, { Text(g) }) }
             }

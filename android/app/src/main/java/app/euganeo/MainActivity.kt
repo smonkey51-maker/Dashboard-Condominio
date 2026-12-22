@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) pendingSezione = intent?.getStringExtra("sezione")
         Avvisi.pianifica(this)
         AvvisoAggiornamento.pianifica(this)
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode, pendingSezione, { pendingSezione = null }) { pendingCode = null } } } }
     }
 
@@ -235,6 +235,11 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
     var loading by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf(Tab.Home) }
     var detail by remember { mutableStateOf<Entry?>(null) }
+    // Una comunicazione aperta nell'app non è più nuova, anche se l'email risulta ancora da leggere.
+    val prefs = remember { Prefs(context) }
+    var lette by remember { mutableStateOf(prefs.lette) }
+    LaunchedEffect(detail) { detail?.let { if (it.ref !in lette) { lette = lette + it.ref; prefs.lette = lette } } }
+    fun comunicazioni(d: Dashboard) = d.communications.map { if (it.ref in lette) it.copy(unread = false) else it }
     var update by remember { mutableStateOf<Update?>(null) }
 
     fun load(sync: Boolean = false) {
@@ -340,13 +345,15 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                     }
                 }
                 else -> aperte.SaveableStateProvider(voce.name) { when (voce) {
-                    Tab.Home -> HomeTab(dash, site, loading, error, onOpen = { detail = it }, onGo = { tab = it }, onSync = { load(true) }, onLogout = onLogout, onNext = { ref ->
-                        (dash.payments + dash.meetings).firstOrNull { it.ref == ref }?.let { detail = it }
-                    })
+                    Tab.Home -> Panoramica(
+                        dash, comunicazioni(dash).filter { it.unread }, site, loading, error, onOpen = { detail = it },
+                        onPagamenti = { tab = Tab.Payments }, onComunicazioni = { tab = Tab.Comms },
+                        onSync = { load(true) }, onLogout = onLogout,
+                    )
                     Tab.Payments -> Pagamenti(dash) { detail = it }
                     Tab.Meetings -> Assemblee(dash) { detail = it }
                     Tab.Docs -> Documenti(dash.documents) { detail = it }
-                    Tab.Comms -> Comunicazioni(dash.communications) { detail = it }
+                    Tab.Comms -> Comunicazioni(comunicazioni(dash)) { detail = it }
                 } }
             }
         } }
@@ -378,118 +385,12 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
 private class Fatta(val testo: String, val festa: Boolean, val annulla: () -> Unit)
 
 @Composable
-private fun Notice(text: String, error: Boolean = false, action: (@Composable () -> Unit)? = null) {
+internal fun Notice(text: String, error: Boolean = false, action: (@Composable () -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (error) Palette.TerracottaContainer else Palette.ChipDone).padding(16.dp),
     ) {
         Text(text, fontSize = 14.sp, color = if (error) Palette.OnTerracottaContainer else Palette.Primary)
         action?.invoke()
-    }
-}
-
-@Composable
-private fun HomeTab(
-    d: Dashboard, site: String, loading: Boolean, error: String?, onOpen: (Entry) -> Unit, onGo: (Tab) -> Unit,
-    onSync: () -> Unit, onLogout: () -> Unit, onNext: (String) -> Unit,
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var esco by remember { mutableStateOf(false) }
-    if (esco) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { esco = false },
-        title = { Text("Uscire dall’account?") },
-        text = { Text("Per rientrare dovrai accedere di nuovo con Google.") },
-        confirmButton = { TextButton({ esco = false; onLogout() }) { Text("Esci") } },
-        dismissButton = { TextButton({ esco = false }) { Text("Annulla") } },
-    )
-    val elenco = androidx.compose.foundation.lazy.rememberLazyListState()
-    // Scorrendo oltre la testata, una fascia verde tiene leggibile la barra di stato.
-    val coperta by remember { androidx.compose.runtime.derivedStateOf { elenco.firstVisibleItemIndex > 0 || elenco.firstVisibleItemScrollOffset > 120 } }
-    Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().background(Palette.Background), state = elenco) {
-        item {
-            HomeBand(
-                if (loading) "Aggiorno…" else "Ultimo aggiornamento: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync, onLogout = { esco = true },
-            )
-        }
-        item {
-            Column(
-                Modifier.fillParentMaxWidth().offset(y = (-28).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Palette.Background)
-                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                if (d.needsReconnect || !d.syncOk || !d.connected) {
-                    Notice(
-                        when {
-                            !d.connected -> "Gmail e Calendar non sono ancora collegati."
-                            d.needsReconnect -> "L’autorizzazione Google è scaduta: ricollega l’account."
-                            else -> "Ultima sincronizzazione non riuscita${d.syncError?.let { " ($it)" } ?: ""}."
-                        }, error = true,
-                    ) {
-                        TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$site/api/google/connect"))) }, Modifier.heightIn(min = 48.dp)) { Text("Collega Google dal sito") }
-                    }
-                }
-                error?.let { Notice(it, error = true) }
-                Box(Modifier.entra(0)) { PriorityCard(d, onNext) }
-                Row(Modifier.entra(1).fillMaxWidth().height(IntrinsicSize.Min).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Tile(R.drawable.ic_file, d.documents.size, "Documenti", { onGo(Tab.Docs) }, Modifier.weight(1f).fillMaxHeight())
-                    Tile(R.drawable.ic_bell, d.communications.size, "Comunicazioni", { onGo(Tab.Comms) }, Modifier.weight(1f).fillMaxHeight())
-                    Tile(R.drawable.ic_users, d.meetings.count { !it.past }, "Assemblee in programma", { onGo(Tab.Meetings) }, Modifier.weight(1f).fillMaxHeight())
-                }
-                Spacer(Modifier.height(10.dp))
-                Box(Modifier.entra(2)) { BlockHead("Ultime comunicazioni", "Tutte →") { onGo(Tab.Comms) } }
-                if (d.communications.isEmpty()) Text("Nessuna comunicazione ricevuta.", color = Palette.Muted)
-                else Box(Modifier.entra(3)) { RowsCard {
-                    d.communications.take(3).forEachIndexed { i, e ->
-                        if (i > 0) RowDivider()
-                        ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
-                    }
-                } }
-                AvvisiRiga()
-                Text("Versione ${Updater.installedName(context)}", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
-                NovitaSection(site)
-            }
-        }
-    }
-    if (coperta) StatusStrip()
-    }
-}
-
-@Composable
-private fun PriorityCard(d: Dashboard, onNext: (String) -> Unit) {
-    val n = d.next
-    if (n == null) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text("Prossima azione", fontSize = 13.5.sp, color = Palette.Muted)
-            Text("Nessuna azione in sospeso", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-            Text("Quando arriva una scadenza o una convocazione la trovi qui.", fontSize = 14.sp, color = Palette.Ink)
-        }
-        return
-    }
-    val payment = n.kind == "payment"
-    val chip = if (payment) (if (d.payments.firstOrNull { it.ref == n.ref }?.label == "Da verificare") "Da verificare" else "In arrivo") else "In programma"
-    val giorni = n.`when`?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(TZ), it.atZone(TZ).toLocalDate()) }
-    val tocco = androidx.compose.ui.platform.LocalHapticFeedback.current
-    Card(Modifier.clickable { tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick); onNext(n.ref) }) {
-        Column(Modifier.padding(start = 20.dp, top = 18.dp, bottom = 20.dp, end = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconTile(if (payment) Kind.Payment else Kind.Meeting, 40.dp)
-                Text(if (payment) "Prossima scadenza" else "Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted, modifier = Modifier.weight(1f))
-                Chip(chip)
-            }
-            Text(n.title, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                if (payment && n.amount != null) Text(n.amount, fontSize = 36.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1)
-                else Text(n.location ?: "", fontSize = 15.sp, color = Palette.Ink, modifier = Modifier.weight(1f))
-                if (giorni != null) AnelloScadenza(
-                    (n.progress ?: 0) / 100f, giorni, if (giorni <= 2) Palette.Terracotta else Palette.Accent, Palette.ChipNeutral, Palette.Ink,
-                    Modifier.padding(start = 12.dp),
-                )
-            }
-            Text(
-                if (payment) (n.`when`?.let { "Scade il ${day(it)}" } ?: "Scadenza da verificare") else day(n.`when`, n.hasTime),
-                fontSize = 14.sp, color = Palette.Muted,
-            )
-        }
     }
 }
 
@@ -632,7 +533,7 @@ private fun aggiungiAlCalendario(context: Context, e: Entry) {
 }
 
 @Composable
-private fun AvvisiRiga() {
+internal fun AvvisiRiga() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var on by remember { mutableStateOf(Avvisi.abilitati(context)) }
     var ok by remember { mutableStateOf(Avvisi.permesso(context)) }

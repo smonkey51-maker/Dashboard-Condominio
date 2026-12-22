@@ -54,10 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 
-/** Fascia verde sotto la barra di stato, come nelle pagine interne del sito. */
+/** Lascia libera la barra di stato. */
 @Composable
 fun StatusStrip() {
-    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Palette.Band))
+    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Palette.Background))
 }
 
 @Composable
@@ -89,7 +89,7 @@ fun Chip(text: String) {
         else -> Triple(Palette.SageContainer, Palette.Ink, null)
     }
     Text(
-        text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1,
+        text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(CircleShape).background(bg).let { if (border != null) it.border(1.dp, border, CircleShape) else it }
             .padding(horizontal = 10.dp, vertical = 3.dp),
     )
@@ -121,8 +121,8 @@ fun ListRow(
             )
             if (!meta.isNullOrBlank()) Text(meta, fontSize = 13.5.sp, color = Palette.Muted)
             if (chip != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Chip(chip)
-                Spacer(Modifier.weight(1f))
+                // L'importo si misura per primo: l'etichetta si accorcia se lo spazio non basta.
+                Box(Modifier.weight(1f).padding(end = 8.dp)) { Chip(chip) }
                 if (side != null) Text(side, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary, maxLines = 1)
             }
         }
@@ -140,61 +140,6 @@ fun RowsCard(content: @Composable () -> Unit) {
 @Composable
 fun RowDivider() {
     Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(Palette.Rule))
-}
-
-@Composable
-fun BlockHead(title: String, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, modifier = Modifier.weight(1f))
-        if (action != null) Text(
-            action, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary,
-            modifier = Modifier.heightIn(min = 44.dp).clickable(onClick = onAction).padding(start = 12.dp, top = 10.dp),
-        )
-    }
-}
-
-@Composable
-fun Tile(@DrawableRes icon: Int, count: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(Palette.Card).border(1.dp, Palette.Rule, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick).heightIn(min = 84.dp).padding(horizontal = 4.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Ico(icon, Palette.Primary, 24.dp)
-        Text(count.toString(), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
-        Text(label, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    }
-}
-
-/** Intestazione verde con la foto del palazzo, come nella Panoramica del sito. */
-@Composable
-fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onLogout: () -> Unit) {
-    Box(Modifier.fillMaxWidth().background(Palette.Band)) {
-        Image(
-            painterResource(R.drawable.header), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth, alignment = Alignment.TopEnd,
-        )
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text("Euganeo Casa", fontSize = 26.sp, color = Color.White, fontWeight = FontWeight.Normal)
-                Text("Condominio Euganeo", fontSize = 14.sp, color = Color(0xFFCEE3DF))
-                Row(
-                    Modifier.heightIn(min = 44.dp).clickable(onClick = onSync), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (problem) Palette.Accent else Palette.Dot))
-                    Text(syncText, fontSize = 13.sp, color = Color(0xFFE7F5F3))
-                }
-            }
-            Box(Modifier.size(44.dp).clickable(onClick = onLogout), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(32.dp).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    Ico(R.drawable.ic_user, Color.White, 22.dp)
-                }
-            }
-        }
-    }
 }
 
 /**
@@ -229,7 +174,7 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Ico(if (attiva && voce.activeIcon != null) voce.activeIcon else voce.icon, tinta, 22.dp)
-                    Text(voce.label, Modifier.padding(top = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false)
+                    Text(voce.label, Modifier.padding(top = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
