@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">Euganeo Casa</string>
     <string name="widget_descrizione">La prossima scadenza o assemblea del condominio</string>
+    <string name="sc_pagamenti">Pagamenti</string>
+    <string name="sc_assemblee">Assemblee</string>
+    <string name="sc_documenti">Documenti</string>
 </resources>

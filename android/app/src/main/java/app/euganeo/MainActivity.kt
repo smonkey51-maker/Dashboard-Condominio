@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -108,20 +110,23 @@ fun day(i: Instant?, withTime: Boolean = false): String =
 
 class MainActivity : ComponentActivity() {
     private var pendingCode by mutableStateOf<String?>(null)
+    private var pendingSezione by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         pendingCode = codeOf(intent)
+        if (savedInstanceState == null) pendingSezione = intent?.getStringExtra("sezione")
         Avvisi.pianifica(this)
         AvvisoAggiornamento.pianifica(this)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode) { pendingCode = null } } } }
+        setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode, pendingSezione, { pendingSezione = null }) { pendingCode = null } } } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pendingCode = codeOf(intent)
+        pendingSezione = intent.getStringExtra("sezione")
     }
 
     private fun codeOf(intent: Intent?): String? = intent?.data?.takeIf { it.scheme == "app.euganeo.casa" }?.getQueryParameter("code")
@@ -130,7 +135,7 @@ class MainActivity : ComponentActivity() {
 internal fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
 @Composable
-private fun Root(code: String?, consumeCode: () -> Unit) {
+private fun Root(code: String?, sezione: String?, consumaSezione: () -> Unit, consumeCode: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
@@ -160,7 +165,10 @@ private fun Root(code: String?, consumeCode: () -> Unit) {
             prefs.verifier = verifier
             CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("$s/api/mobile/link?c=${Api.challengeOf(verifier)}"))
         }, onChangeSite = { prefs.site = null; site = null })
-        else -> MainScreen(s, session, onLogout = { prefs.session = null; session = null }, scope = scope)
+        else -> MainScreen(s, session, sezione, consumaSezione, onLogout = {
+            File(context.filesDir, COPIA).delete()
+            prefs.session = null; session = null
+        }, scope = scope)
     }
 }
 
@@ -203,17 +211,22 @@ internal fun kindOf(label: String) = when (label) {
     else -> Kind.Notice
 }
 
+private const val COPIA = "dashboard.json"
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
+private fun MainScreen(site: String, session: String?, sezione: String?, consumaSezione: () -> Unit, onLogout: () -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val api = remember(site, session) { Api(site, session) }
-    var data by remember { mutableStateOf<Dashboard?>(null) }
+    val copia = remember { File(context.filesDir, COPIA) }
+    // Si parte dagli ultimi dati ricevuti: l'app si apre piena anche senza rete, poi si aggiorna.
+    var data by remember { mutableStateOf(runCatching { parseDashboard(copia.readText()) }.getOrNull()) }
+    var trascinato by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf(Tab.Home) }
     var detail by remember { mutableStateOf<Entry?>(null) }
     var update by remember { mutableStateOf<Update?>(null) }
-    var updating by remember { mutableStateOf(false) }
 
     fun load(sync: Boolean = false) {
         scope.launch {
@@ -222,39 +235,36 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
             runCatching {
                 withContext(Dispatchers.IO) {
                     if (sync) api.sync()
-                    api.dashboard()
+                    api.dashboard(copia)
                 }
             }.onSuccess {
                 data = it
                 Prossima.salva(context, it)
                 EuganeoWidget().updateAll(context)
             }.onFailure {
-                if (it is AuthExpired) onLogout() else error = it.message ?: "Impossibile caricare i dati"
+                val motivo = it.message ?: "Impossibile caricare i dati"
+                if (it is AuthExpired) onLogout() else error = if (data == null) motivo else "Stai vedendo gli ultimi dati salvati. $motivo"
             }
             loading = false
-        }
-    }
-
-    fun install(u: Update) {
-        scope.launch {
-            updating = true
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    val file = File(context.cacheDir, "aggiornamenti/${u.apk}")
-                    Updater.download(site, u, file)
-                    Updater.install(context, file)
-                }
-            }.onFailure { toast(context, it.message ?: "Aggiornamento non riuscito") }
-            updating = false
+            trascinato = false
         }
     }
 
     LaunchedEffect(api) { load() }
+    // Scorciatoie dell'icona: si apre direttamente la sezione scelta.
+    LaunchedEffect(sezione) {
+        Tab.entries.firstOrNull { it.name == sezione }?.let { tab = it; detail = null }
+        if (sezione != null) consumaSezione()
+    }
     // Controllo a ogni apertura: se Android ha già il permesso di installare, l'aggiornamento parte da solo.
     LaunchedEffect(site) {
-        runCatching { withContext(Dispatchers.IO) { Updater.check(site, Updater.installedBuild(context)) } }.onSuccess {
-            update = it
-            if (it != null && Updater.canInstall(context)) install(it)
+        runCatching { withContext(Dispatchers.IO) { Updater.check(site, Updater.installedBuild(context)) } }.onSuccess { update = it }
+    }
+    update?.let { u ->
+        AggiornamentoAutomatico(u.build) { c ->
+            val file = File(c.cacheDir, "aggiornamenti/${u.apk}")
+            Updater.download(site, u, file)
+            Updater.install(c, file)
         }
     }
 
@@ -292,9 +302,10 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
                 },
             ) { DetailScreen(d, api, data, onBack = { detail = null }, onOpen = { detail = it }, onChanged = { detail = null; load() }) }
         } else aperte.SaveableStateProvider("elenco") { Column(Modifier.fillMaxSize().background(Palette.Background)) {
+        PullToRefreshBox(isRefreshing = trascinato, onRefresh = { trascinato = true; load(true) }, modifier = Modifier.weight(1f)) {
         AnimatedContent(
             targetState = tab,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxSize(),
             transitionSpec = {
                 val verso = if (targetState.ordinal > initialState.ordinal) 1 else -1
                 val moto = tween<IntOffset>(220, easing = FastOutSlowInEasing)
@@ -324,16 +335,6 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
                 } }
             }
         } }
-        update?.let { u ->
-            Row(
-                Modifier.fillMaxWidth().background(Palette.Primary).padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Disponibile la build ${u.build}", color = Palette.Card, fontSize = 14.sp)
-                TextButton({ if (Updater.canInstall(context)) install(u) else Updater.askInstallPermission(context) }, Modifier.heightIn(min = 48.dp), enabled = !updating) {
-                    Text(if (updating) "Scarico…" else if (Updater.canInstall(context)) "Aggiorna" else "Consenti e aggiorna", color = Palette.Card, fontWeight = FontWeight.SemiBold)
-                }
-            }
         }
         BottomBar(Tab.entries.map { it.bar }, tab.ordinal) { tab = Tab.entries[it] }
         } }

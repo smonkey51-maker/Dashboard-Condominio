@@ -137,10 +137,12 @@ class Api(private val site: String, private val session: String?) {
         }
     }
 
-    fun dashboard(): Dashboard {
+    /** Con `copia` la risposta resta sul telefono, per mostrarla subito alla prossima apertura. */
+    fun dashboard(copia: File? = null): Dashboard {
         val conn = open("/api/mobile/dashboard")
         check(conn)
-        return parseDashboard(conn.inputStream.bufferedReader().use { it.readText() })
+        val testo = conn.inputStream.bufferedReader().use { it.readText() }
+        return parseDashboard(testo).also { copia?.writeText(testo) }
     }
 
     /** Testo dell'email e dei PDF allegati a paragrafi; il server lo legge da Gmail e non lo salva. */
