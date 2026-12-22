@@ -155,6 +155,9 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: 
         Image(
             painterResource(R.drawable.header), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopEnd,
         )
+        // Velo scuro dalla parte delle scritte: il palazzo resta a destra senza passarci dietro.
+        val banda = Palette.Band
+        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to banda, 0.5f to banda.copy(alpha = 0.85f), 0.85f to Color.Transparent)))
         Row(
             // Il margine in basso tiene le scritte sopra il foglio chiaro, che copre gli ultimi 28 dp.
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 14.dp, bottom = 28.dp),
