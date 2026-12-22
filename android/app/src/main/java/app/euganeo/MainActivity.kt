@@ -8,7 +8,23 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -253,16 +269,50 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
         }
     }
 
-    BackHandler(detail != null) { detail = null }
-
-    val d = detail
-    if (d != null) {
-        DetailScreen(d, api, data?.iban, onBack = { detail = null }, onChanged = { detail = null; load() })
-        return
+    // Gesto Indietro predittivo: la pagina segue il dito e si chiude solo se il gesto viene completato.
+    var indietro by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(detail != null) { gesto ->
+        try {
+            gesto.collect { indietro = it.progress }
+            detail = null
+        } finally {
+            if (detail != null) indietro = 0f
+        }
     }
+    LaunchedEffect(detail) { if (detail != null) indietro = 0f }
+    val aperte = rememberSaveableStateHolder()
 
-    Column(Modifier.fillMaxSize().background(Palette.Background)) {
-        Column(Modifier.weight(1f)) {
+    AnimatedContent(
+        targetState = detail,
+        transitionSpec = {
+            val molla = spring<IntOffset>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+            if (targetState != null) (slideInHorizontally(molla) { it } + fadeIn()) togetherWith (scaleOut(targetScale = 0.94f) + fadeOut())
+            else ((scaleIn(initialScale = 0.94f) + fadeIn()) togetherWith (slideOutHorizontally(molla) { it } + fadeOut())).apply { targetContentZIndex = -1f }
+        },
+        label = "dettaglio",
+    ) { d ->
+        if (d != null) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val p = indietro
+                    scaleX = 1f - 0.08f * p
+                    scaleY = 1f - 0.08f * p
+                    translationX = 24.dp.toPx() * p
+                    shape = RoundedCornerShape((32 * p).dp)
+                    clip = p > 0f
+                },
+            ) { DetailScreen(d, api, data?.iban, onBack = { detail = null }, onChanged = { detail = null; load() }) }
+        } else aperte.SaveableStateProvider("elenco") { Column(Modifier.fillMaxSize().background(Palette.Background)) {
+        AnimatedContent(
+            targetState = tab,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                val verso = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                val molla = spring<IntOffset>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+                (slideInHorizontally(molla) { verso * it / 5 } + fadeIn()) togetherWith (slideOutHorizontally(molla) { -verso * it / 5 } + fadeOut(tween(90)))
+            },
+            label = "sezione",
+        ) { voce -> Column(Modifier.fillMaxSize()) {
             val dash = data
             when {
                 dash == null && loading -> { StatusStrip(); Text("Caricamento…", Modifier.padding(24.dp), color = Palette.Muted) }
@@ -274,7 +324,7 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
                         TextButton(onLogout, Modifier.heightIn(min = 48.dp)) { Text("Esci") }
                     }
                 }
-                else -> when (tab) {
+                else -> aperte.SaveableStateProvider(voce.name) { when (voce) {
                     Tab.Home -> HomeTab(dash, site, loading, error, onOpen = { detail = it }, onGo = { tab = it }, onSync = { load(true) }, onLogout = onLogout, onNext = { ref ->
                         (dash.payments + dash.meetings).firstOrNull { it.ref == ref }?.let { detail = it }
                     })
@@ -295,9 +345,9 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
                     Tab.Comms -> ListTab("Comunicazioni", dash.communications, "Nessuna comunicazione ricevuta.", { detail = it }) { e, onClick ->
                         ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", onClick)
                     }
-                }
+                } }
             }
-        }
+        } }
         update?.let { u ->
             Row(
                 Modifier.fillMaxWidth().background(Palette.Primary).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -310,6 +360,7 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
             }
         }
         BottomBar(Tab.entries.map { it.bar }, tab.ordinal) { tab = Tab.entries[it] }
+        } }
     }
 }
 
@@ -427,8 +478,8 @@ private fun ListTab(
     row: @Composable (Entry, () -> Unit) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var q by remember { mutableStateOf("") }
-    var solo by remember { mutableStateOf(false) }
+    var q by rememberSaveable { mutableStateOf("") }
+    var solo by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
