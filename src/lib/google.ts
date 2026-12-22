@@ -1,4 +1,7 @@
 import { google } from "googleapis";
+import { createOAuthClient } from "./googleClient";
+
+const oauthClient = () => createOAuthClient("/api/google/callback");
 import { loadState, saveState, type Attachment, type SyncedItem } from "./db";
 import { decryptSecret, encryptSecret } from "./crypto";
 import { classify } from "./classify";
@@ -10,18 +13,10 @@ const googleScopes = [
   "https://www.googleapis.com/auth/calendar.readonly",
 ];
 
-function oauthClient() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const appUrl = process.env.APP_URL;
-  const missing = [!clientId && "GOOGLE_CLIENT_ID", !clientSecret && "GOOGLE_CLIENT_SECRET", !appUrl && "APP_URL"].filter(Boolean);
-  if (missing.length) throw new Error(`Google OAuth is not configured: missing ${missing.join(", ")}`);
-  return new google.auth.OAuth2(clientId, clientSecret, `${appUrl}/api/google/callback`);
-}
 
 export function googleAuthorizationUrl(state: string) {
   const loginHint = process.env.GOOGLE_LOGIN_EMAIL_NICOLO?.trim();
-  return oauthClient().generateAuthUrl({
+  return createOAuthClient("/api/google/callback").generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
     scope: googleScopes,
@@ -32,7 +27,7 @@ export function googleAuthorizationUrl(state: string) {
 }
 
 export async function saveGoogleAuthorization(code: string) {
-  const client = oauthClient();
+  const client = createOAuthClient("/api/google/callback");
   const { tokens } = await client.getToken(code);
   if (!tokens.refresh_token) throw new Error("Google did not return a refresh token");
   const granted = (tokens.scope || "").split(" ");
@@ -48,7 +43,7 @@ export async function saveGoogleAuthorization(code: string) {
 
 function clientFor(refreshToken: string | undefined) {
   if (!refreshToken) return null;
-  const auth = oauthClient();
+  const auth = createOAuthClient("/api/google/callback");
   auth.setCredentials({ refresh_token: decryptSecret(refreshToken) });
   return auth;
 }

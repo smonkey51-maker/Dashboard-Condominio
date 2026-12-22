@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { isAuthenticated, unauthorized } from "@/lib/auth";
 import { syncGoogle } from "@/lib/google";
 
 export const maxDuration = 60;
@@ -9,7 +9,7 @@ function cronAuthorized(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!cronAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!cronAuthorized(request)) return unauthorized();
   try {
     return NextResponse.json({ ok: true, ...(await syncGoogle()) });
   } catch (error) {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await isAuthenticated())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isAuthenticated())) return unauthorized();
   const wantsJson = request.nextUrl.searchParams.get("json") === "1";
   try {
     const result = await syncGoogle();

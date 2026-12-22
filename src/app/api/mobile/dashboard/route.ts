@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, unauthorized } from "@/lib/auth";
 import { cleanSnippet } from "@/lib/emailText";
 import { dashboardData, type SyncedItem } from "@/lib/db";
 import {
@@ -41,7 +41,7 @@ function base(item: SyncedItem) {
 // del sito: l'app lo ottiene accedendo con Google nella pagina di login.
 export async function GET() {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { items, lastRun, connected } = await dashboardData();
   const action = nextActionOf(items);

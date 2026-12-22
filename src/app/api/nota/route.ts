@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, unauthorized } from "@/lib/auth";
 import { setNote } from "@/lib/db";
 
 // Annotazioni dell'utente su una scadenza: "pagato" e data scelta a mano.
 // Accetta JSON (app Android) o un modulo HTML (pagina di dettaglio del sito).
 export async function POST(request: NextRequest) {
-  if (!(await getSessionUser())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await getSessionUser())) return unauthorized();
 
   const isJson = (request.headers.get("content-type") ?? "").includes("application/json");
   let ref = "";
