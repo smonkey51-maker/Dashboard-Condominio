@@ -20,7 +20,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Solo per le schermate, sito finto e sessione finta
         run: |
-          sed -i 's/get() = secret.get()/get() = "finta"/; s/else DEFAULT_SITE/else "http:\/\/10.0.2.2:8000"/' android/app/src/main/java/app/euganeo/Prefs.kt
+          sed -i 's/get() = secret.get()/get() = "finta"/; s/else DEFAULT_SITE/else "http:\/\/localhost:8000"/' android/app/src/main/java/app/euganeo/Prefs.kt
           mkdir -p android/app/src/debug
           echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="true" /></manifest>' > android/app/src/debug/AndroidManifest.xml
       - working-directory: android

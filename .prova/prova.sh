@@ -5,6 +5,7 @@ python3 -m http.server 8000 --directory .prova/www </dev/null > .prova/server.lo
 SERVER=$!
 trap 'kill $SERVER' EXIT
 adb install android/app/build/outputs/apk/debug/app-debug.apk
+adb reverse tcp:8000 tcp:8000
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
 read W H <<< "$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')"
