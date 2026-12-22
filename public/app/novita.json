@@ -1,5 +1,10 @@
 [
  {
+  "build": 16,
+  "data": "2026-12-22",
+  "testo": "App Android più fluida e pubblicata nelle Release build-N"
+ },
+ {
   "build": 15,
   "data": "2026-12-22",
   "testo": "Android 16: barra a pillola, transizioni a molla e Indietro predittivo"
