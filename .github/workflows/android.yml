@@ -19,14 +19,28 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
+      # La versione release (R8) è molto più fluida di quella di debug; la chiave è la stessa, quindi aggiorna sopra.
       - name: Test e build
         working-directory: android
-        run: ./gradlew testDebugUnitTest assembleDebug
+        run: ./gradlew testDebugUnitTest assembleRelease
+      - name: Release build-N (come App Turni)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONE: build-${{ github.run_number }}
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/Euganeo-${GITHUB_RUN_NUMBER}.apk"
+          if gh release view "$VERSIONE" >/dev/null 2>&1; then
+            gh release upload "$VERSIONE" dist/*.apk --clobber
+          else
+            gh release create "$VERSIONE" dist/*.apk --latest --target "$GITHUB_SHA" --title "$VERSIONE" --notes "$(git log -1 --pretty=%s)"
+          fi
+      # La copia sul sito resta: è da lì che l'app installata controlla gli aggiornamenti.
       - name: Pubblica l'APK sul sito
         run: |
           mkdir -p public/app
           rm -f public/app/Euganeo-*.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk "public/app/Euganeo-${GITHUB_RUN_NUMBER}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "public/app/Euganeo-${GITHUB_RUN_NUMBER}.apk"
           # Stesso file con un nome fisso, per un link che non cambia mai (git tiene una sola copia).
           cp "public/app/Euganeo-${GITHUB_RUN_NUMBER}.apk" public/app/Euganeo.apk
           printf '{"build":%s,"apk":"Euganeo-%s.apk"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" > public/app/version.json

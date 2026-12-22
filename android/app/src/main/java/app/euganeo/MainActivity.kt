@@ -10,13 +10,10 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -285,9 +282,9 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
     AnimatedContent(
         targetState = detail,
         transitionSpec = {
-            val molla = spring<IntOffset>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
-            if (targetState != null) (slideInHorizontally(molla) { it } + fadeIn()) togetherWith (scaleOut(targetScale = 0.94f) + fadeOut())
-            else ((scaleIn(initialScale = 0.94f) + fadeIn()) togetherWith (slideOutHorizontally(molla) { it } + fadeOut())).apply { targetContentZIndex = -1f }
+            val moto = tween<IntOffset>(260, easing = FastOutSlowInEasing)
+            if (targetState != null) (slideInHorizontally(moto) { it / 4 } + fadeIn(tween(180))) togetherWith fadeOut(tween(120))
+            else (fadeIn(tween(180)) togetherWith (slideOutHorizontally(moto) { it / 4 } + fadeOut(tween(160)))).apply { targetContentZIndex = -1f }
         },
         label = "dettaglio",
     ) { d ->
@@ -308,8 +305,8 @@ private fun MainScreen(site: String, session: String?, onLogout: () -> Unit, sco
             modifier = Modifier.weight(1f),
             transitionSpec = {
                 val verso = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                val molla = spring<IntOffset>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
-                (slideInHorizontally(molla) { verso * it / 5 } + fadeIn()) togetherWith (slideOutHorizontally(molla) { -verso * it / 5 } + fadeOut(tween(90)))
+                val moto = tween<IntOffset>(220, easing = FastOutSlowInEasing)
+                (slideInHorizontally(moto) { verso * it / 12 } + fadeIn(tween(180))) togetherWith fadeOut(tween(80))
             },
             label = "sezione",
         ) { voce -> Column(Modifier.fillMaxSize()) {

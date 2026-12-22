@@ -1,16 +1,19 @@
 package app.euganeo
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,15 +24,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-/** Ingresso a cascata: ogni elemento sale e appare con un piccolo ritardo in più del precedente. */
+/**
+ * Ingresso a cascata, solo la prima volta: tornando sulla sezione non si ripete sopra lo scorrimento.
+ * Il valore si legge dentro graphicsLayer, così l'animazione non ricompone né rimisura nulla.
+ */
 @Composable
 fun Modifier.entra(indice: Int): Modifier {
-    val p = remember { Animatable(0f) }
+    var fatto by rememberSaveable { mutableStateOf(false) }
+    val p = remember { Animatable(if (fatto) 1f else 0f) }
     LaunchedEffect(Unit) {
-        delay(indice * 60L)
-        p.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow))
+        if (fatto) return@LaunchedEffect
+        delay(indice * 40L)
+        p.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
+        fatto = true
     }
-    return this.alpha(p.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - p.value) * 24.dp.toPx() }
+    return this.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 16.dp.toPx() }
 }
 
 /** Barra a tacche: dice a colpo d'occhio quanto del tempo verso la scadenza è già passato. */
