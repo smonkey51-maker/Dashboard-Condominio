@@ -78,6 +78,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
@@ -222,6 +227,10 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
     // Si parte dagli ultimi dati ricevuti: l'app si apre piena anche senza rete, poi si aggiorna.
     var data by remember { mutableStateOf(runCatching { parseDashboard(copia.readText()) }.getOrNull()) }
     var trascinato by remember { mutableStateOf(false) }
+    // Dopo un'annotazione resta per qualche secondo il tasto per tornare indietro.
+    var fatto by remember { mutableStateOf<Fatta?>(null) }
+    var festa by remember { mutableIntStateOf(0) }
+    LaunchedEffect(fatto) { if (fatto != null) { delay(7000); fatto = null } }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf(Tab.Home) }
@@ -281,6 +290,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
     LaunchedEffect(detail) { if (detail != null) indietro = 0f }
     val aperte = rememberSaveableStateHolder()
 
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = detail,
         transitionSpec = {
@@ -300,7 +310,12 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                     shape = RoundedCornerShape((32 * p).dp)
                     clip = p > 0f
                 },
-            ) { DetailScreen(d, api, data, onBack = { detail = null }, onOpen = { detail = it }, onChanged = { detail = null; load() }) }
+            ) { DetailScreen(d, api, data, onBack = { detail = null }, onOpen = { detail = it }, onChanged = { f ->
+                detail = null
+                fatto = f
+                if (f.festa) festa++
+                load()
+            }) }
         } else aperte.SaveableStateProvider("elenco") { Column(Modifier.fillMaxSize().background(Palette.Background)) {
         PullToRefreshBox(isRefreshing = trascinato, onRefresh = { trascinato = true; load(true) }, modifier = Modifier.weight(1f)) {
         AnimatedContent(
@@ -336,10 +351,31 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
             }
         } }
         }
+        fatto?.let { f ->
+            Row(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.Primary).padding(start = 16.dp, end = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(f.testo, Modifier.weight(1f), color = Palette.Card, fontSize = 14.sp)
+                TextButton({
+                    fatto = null
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { f.annulla() } }.onFailure { toast(context, it.message ?: "Non sono riuscito ad annullare") }
+                        load()
+                    }
+                }, Modifier.heightIn(min = 48.dp)) { Text("Annulla", color = Palette.Card, fontWeight = FontWeight.Bold) }
+            }
+        }
         BottomBar(Tab.entries.map { it.bar }, tab.ordinal) { tab = Tab.entries[it] }
         } }
     }
+    Coriandoli(festa, listOf(Palette.Primary, Palette.Accent, Palette.Terracotta))
+    }
 }
+
+/** Una modifica appena salvata: cosa dire, come annullarla e se è da festeggiare. */
+private class Fatta(val testo: String, val festa: Boolean, val annulla: () -> Unit)
 
 @Composable
 private fun Notice(text: String, error: Boolean = false, action: (@Composable () -> Unit)? = null) {
@@ -432,13 +468,6 @@ private fun PriorityCard(d: Dashboard, onNext: (String) -> Unit) {
     val payment = n.kind == "payment"
     val chip = if (payment) (if (d.payments.firstOrNull { it.ref == n.ref }?.label == "Da verificare") "Da verificare" else "In arrivo") else "In programma"
     val giorni = n.`when`?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(TZ), it.atZone(TZ).toLocalDate()) }
-    val tra = when {
-        giorni == null -> null
-        giorni < 0 -> "scaduta"
-        giorni == 0L -> "oggi"
-        giorni == 1L -> "domani"
-        else -> "tra $giorni giorni"
-    }
     val tocco = androidx.compose.ui.platform.LocalHapticFeedback.current
     Card(Modifier.clickable { tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick); onNext(n.ref) }) {
         Column(Modifier.padding(start = 20.dp, top = 18.dp, bottom = 20.dp, end = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -448,16 +477,18 @@ private fun PriorityCard(d: Dashboard, onNext: (String) -> Unit) {
                 Chip(chip)
             }
             Text(n.title, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 if (payment && n.amount != null) Text(n.amount, fontSize = 36.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1)
                 else Text(n.location ?: "", fontSize = 15.sp, color = Palette.Ink, modifier = Modifier.weight(1f))
-                if (tra != null) Text(tra, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (giorni != null && giorni <= 2) Palette.Terracotta else Palette.Muted, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
+                if (giorni != null) AnelloScadenza(
+                    (n.progress ?: 0) / 100f, giorni, if (giorni <= 2) Palette.Terracotta else Palette.Accent, Palette.ChipNeutral, Palette.Ink,
+                    Modifier.padding(start = 12.dp),
+                )
             }
             Text(
                 if (payment) (n.`when`?.let { "Scade il ${day(it)}" } ?: "Scadenza da verificare") else day(n.`when`, n.hasTime),
                 fontSize = 14.sp, color = Palette.Muted,
             )
-            n.progress?.let { p -> TacchePercorso(p.coerceIn(0, 100) / 100f, Palette.Accent, Palette.ChipNeutral) }
         }
     }
 }
@@ -472,7 +503,7 @@ internal fun riepilogoPagamenti(pagamenti: List<Entry>): String? {
 }
 
 @Composable
-private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Unit, onOpen: (Entry) -> Unit, onChanged: () -> Unit) {
+private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Unit, onOpen: (Entry) -> Unit, onChanged: (Fatta) -> Unit) {
     val iban = dash?.iban
     val collegate = remember(e, dash) { collegate(e, dash) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -505,7 +536,14 @@ private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Uni
         scope.launch {
             busy = true
             runCatching { withContext(Dispatchers.IO) { api.note(e.ref, paid, due, clearDue) } }
-                .onSuccess { toast(context, "Salvato"); onChanged() }
+                .onSuccess {
+                    // Per annullare si rimette quello che c'era: pagato o no, e la data scelta a mano se c'era.
+                    val prima = e.due?.takeIf { e.dueManual }?.atZone(TZ)?.toLocalDate()?.toString()
+                    val testo = when (paid) { true -> "Segnato come pagato"; false -> "Segnato come non pagato"; null -> "Scadenza aggiornata" }
+                    onChanged(Fatta(testo, paid == true) {
+                        if (paid != null) api.note(e.ref, paid = e.paid) else api.note(e.ref, due = prima, clearDue = prima == null)
+                    })
+                }
                 .onFailure { toast(context, it.message ?: "Non sono riuscito a salvare") }
             busy = false
         }
