@@ -3,6 +3,11 @@ package app.euganeo
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,7 +114,18 @@ private fun Modifier.sfumaLati(): Modifier = this
 
 @Composable
 private fun Cerca(testo: String, suggerimento: String, onCambia: (String) -> Unit) {
-    OutlinedTextField(testo, onCambia, Modifier.fillMaxWidth(), placeholder = { Text(suggerimento) }, singleLine = true)
+    OutlinedTextField(
+        testo, onCambia, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
+        placeholder = { Text(suggerimento, color = Palette.Muted) },
+        leadingIcon = { Ico(R.drawable.ic_search, Palette.Primary, 20.dp) },
+        trailingIcon = if (testo.isEmpty()) null else {
+            { IconButton({ onCambia("") }) { Icon(painterResource(R.drawable.ic_close), "Cancella la ricerca", Modifier.size(18.dp), tint = Palette.Muted) } }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Palette.Card, unfocusedContainerColor = Palette.Card,
+            focusedBorderColor = Palette.Primary, unfocusedBorderColor = Color.Transparent,
+        ),
+    )
 }
 
 private fun nascondi(iban: String): String {
@@ -208,7 +224,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     val prossime = d.meetings.filter { !it.past }
     val storico = d.meetings.filter { it.past }.reversed()
     val verbali = d.documents.filter { it.subject.orEmpty().contains("verbale", true) || it.title.contains("verbale", true) }
-    val quando = { e: Entry -> if (e.whenKnown) day(e.due, e.hasTime) else "Email del ${short(e.date)}" }
+    val quando = { e: Entry -> if (e.whenKnown) day(e.due, e.hasTime) else "Ricevuto il ${short(e.date)}" }
     val riga: @Composable (Entry) -> Unit = { e ->
         ListRow(Kind.Meeting, e.title, listOfNotNull(quando(e), e.location).joinToString(" · "), { onOpen(e) }, muted = e.past, chip = if (e.whenKnown) null else "Da verificare")
     }
@@ -236,12 +252,24 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     }
 }
 
+/** Un filtro a pillola: bianco senza bordo, verde pieno quando è scelto. */
+@Composable
+private fun Pillolina(scelto: Boolean, testo: String, onClick: () -> Unit) {
+    FilterChip(
+        scelto, onClick, { Text(testo, fontWeight = if (scelto) FontWeight.SemiBold else FontWeight.Normal) },
+        shape = RoundedCornerShape(10.dp), border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Palette.Card, labelColor = Palette.Ink, selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card,
+        ),
+    )
+}
+
 /** Un filtro a tendina: il chip mostra la scelta, `null` è "tutti". */
 @Composable
 private fun Tendina(tutti: String, scelta: String?, voci: List<String>, onScegli: (String?) -> Unit) {
     var aperta by remember { mutableStateOf(false) }
     Column {
-        FilterChip(scelta != null, { aperta = true }, { Text((scelta ?: tutti) + "  ▾") })
+        Pillolina(scelta != null, (scelta ?: tutti) + "  ▾") { aperta = true }
         DropdownMenu(aperta, { aperta = false }) {
             DropdownMenuItem({ Text(tutti) }, { onScegli(null); aperta = false })
             voci.forEach { v -> DropdownMenuItem({ Text(v) }, { onScegli(v); aperta = false }) }
@@ -293,8 +321,8 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
         item { Cerca(testo, "Cerca nelle comunicazioni") { testo = it } }
         item {
             LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
-                item { FilterChip(gruppo == null, { gruppo = null }, { Text("Tutte") }) }
-                items(GRUPPI.map { it.first }) { g -> FilterChip(gruppo == g, { gruppo = g }, { Text(g) }) }
+                item { Pillolina(gruppo == null, "Tutte") { gruppo = null } }
+                items(GRUPPI.map { it.first }) { g -> Pillolina(gruppo == g, g) { gruppo = g } }
             }
         }
         sezione(null, visibili, "Nessuna comunicazione corrisponde alla ricerca.") { e ->
