@@ -1,7 +1,8 @@
 package app.euganeo
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,9 +27,9 @@ fun Modifier.entra(indice: Int): Modifier {
     val p = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay(indice * 60L)
-        p.animateTo(1f, tween(380))
+        p.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow))
     }
-    return this.alpha(p.value).graphicsLayer { translationY = (1f - p.value) * 24.dp.toPx() }
+    return this.alpha(p.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - p.value) * 24.dp.toPx() }
 }
 
 /** Barra a tacche: dice a colpo d'occhio quanto del tempo verso la scadenza è già passato. */
