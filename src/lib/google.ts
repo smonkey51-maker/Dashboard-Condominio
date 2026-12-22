@@ -53,28 +53,31 @@ function isRevoked(error: unknown) {
   return /invalid_grant|invalid_rapt|unauthorized_client|Token has been expired or revoked/i.test(text);
 }
 
-function attachmentCount(part: { filename?: string | null; parts?: unknown[] | null } | undefined): number {
-  if (!part) return 0;
-  const children = (part.parts || []) as Array<{ filename?: string | null; parts?: unknown[] | null }>;
-  return (part.filename ? 1 : 0) + children.reduce((sum, child) => sum + attachmentCount(child), 0);
-}
-
 type MessagePart = { partId?: string | null; filename?: string | null; mimeType?: string | null; body?: { size?: number | null; attachmentId?: string | null; data?: string | null } | null; parts?: MessagePart[] | null };
 
-function attachmentList(part: MessagePart | undefined, found: Attachment[] = []): Attachment[] {
-  if (!part) return found;
-  if (part.filename && part.partId) found.push({ part_id: part.partId, filename: part.filename, mime: part.mimeType || "application/octet-stream", size: part.body?.size || 0 });
-  for (const child of part.parts || []) attachmentList(child, found);
+// Visita tutte le parti del messaggio, la radice compresa: unico punto che scende nell'albero MIME.
+function* walkParts(part: MessagePart | undefined): Generator<MessagePart> {
+  if (!part) return;
+  yield part;
+  for (const child of part.parts || []) yield* walkParts(child);
+}
+
+function attachmentCount(part: MessagePart | undefined): number {
+  let n = 0;
+  for (const p of walkParts(part)) if (p.filename) n++;
+  return n;
+}
+
+function attachmentList(part: MessagePart | undefined): Attachment[] {
+  const found: Attachment[] = [];
+  for (const p of walkParts(part)) {
+    if (p.filename && p.partId) found.push({ part_id: p.partId, filename: p.filename, mime: p.mimeType || "application/octet-stream", size: p.body?.size || 0 });
+  }
   return found;
 }
 
 function findPart(part: MessagePart | undefined, partId: string): MessagePart | undefined {
-  if (!part) return undefined;
-  if (part.partId === partId) return part;
-  for (const child of part.parts || []) {
-    const hit = findPart(child, partId);
-    if (hit) return hit;
-  }
+  for (const p of walkParts(part)) if (p.partId === partId) return p;
   return undefined;
 }
 
@@ -96,11 +99,12 @@ export async function fetchAttachment(messageId: string, partId: string) {
   return { buffer: Buffer.from(data, "base64url"), mime: part.mimeType || "application/octet-stream", filename: part.filename || "allegato" };
 }
 
-function attachmentTypes(part: { filename?: string | null; parts?: unknown[] | null } | undefined, found = new Set<string>()): string[] {
-  if (!part) return [...found];
-  const ext = part.filename?.split(".").pop()?.toLowerCase();
-  if (part.filename && ext && ext.length <= 5 && ext !== part.filename.toLowerCase()) found.add(ext);
-  for (const child of (part.parts || []) as Array<{ filename?: string | null; parts?: unknown[] | null }>) attachmentTypes(child, found);
+function attachmentTypes(part: MessagePart | undefined): string[] {
+  const found = new Set<string>();
+  for (const p of walkParts(part)) {
+    const ext = p.filename?.split(".").pop()?.toLowerCase();
+    if (p.filename && ext && ext.length <= 5 && ext !== p.filename.toLowerCase()) found.add(ext);
+  }
   return [...found];
 }
 
@@ -209,7 +213,21 @@ export async function fetchEmailSections(messageId: string): Promise<EmailSectio
   if (payload) walk(payload);
   const body = paragraphs(sceglieTesto(plain.join("\n"), () => html.map(htmlToText).join("\n")));
   if (body.length) sections.push({ title: "Testo dell’email", paragraphs: body });
+  for (const pdf of await readPdfAttachments(gmail, messageId, payload)) {
+    try {
+      const text = paragraphs(await pdfText(pdf.buffer));
+      if (text.length) sections.push({ title: `Allegato: ${pdf.filename}`, paragraphs: text });
+    } catch (error) {
+      console.error("PDF text read failed", error);
+    }
+  }
+  return sections;
+}
+
+// Fino a due PDF piccoli di un messaggio, letti da Gmail; un errore su un allegato non blocca gli altri.
+async function readPdfAttachments(gmail: ReturnType<typeof google.gmail>, messageId: string, payload: MessagePart | undefined) {
   const pdfs = attachmentList(payload).filter((a) => (/pdf/i.test(a.mime) || /\.pdf$/i.test(a.filename)) && a.size <= 3 * 1024 * 1024).slice(0, 2);
+  const out: { filename: string; buffer: Buffer }[] = [];
   for (const att of pdfs) {
     try {
       const part = findPart(payload, att.part_id);
@@ -217,14 +235,12 @@ export async function fetchEmailSections(messageId: string): Promise<EmailSectio
       if (!data && part?.body?.attachmentId) {
         data = (await gmail.users.messages.attachments.get({ userId: "me", messageId, id: part.body.attachmentId })).data.data || null;
       }
-      if (!data) continue;
-      const text = paragraphs(await pdfText(Buffer.from(data, "base64url")));
-      if (text.length) sections.push({ title: `Allegato: ${att.filename}`, paragraphs: text });
+      if (data) out.push({ filename: att.filename, buffer: Buffer.from(data, "base64url") });
     } catch (error) {
-      console.error("PDF text read failed", error);
+      console.error("PDF attachment read failed", error);
     }
   }
-  return sections;
+  return out;
 }
 
 async function pdfText(buffer: Buffer) {
@@ -240,15 +256,9 @@ async function extractFor(gmail: ReturnType<typeof google.gmail>, id: string, pa
   const sources: { label: "testo email" | "allegato"; text: string }[] = [];
   const body = bodyText(payload);
   if (body) sources.push({ label: "testo email", text: body });
-  const pdfs = attachmentList(payload).filter((a) => (/pdf/i.test(a.mime) || /\.pdf$/i.test(a.filename)) && a.size <= 3 * 1024 * 1024).slice(0, 2);
-  for (const att of pdfs) {
+  for (const pdf of await readPdfAttachments(gmail, id, payload)) {
     try {
-      const part = findPart(payload, att.part_id);
-      let data = part?.body?.data || null;
-      if (!data && part?.body?.attachmentId) {
-        data = (await gmail.users.messages.attachments.get({ userId: "me", messageId: id, id: part.body.attachmentId })).data.data || null;
-      }
-      if (data) sources.push({ label: "allegato", text: await pdfText(Buffer.from(data, "base64url")) });
+      sources.push({ label: "allegato", text: await pdfText(pdf.buffer) });
     } catch (error) {
       console.error("PDF text extraction failed", error);
     }
