@@ -104,18 +104,19 @@ fun parseDashboard(json: String): Dashboard {
     val o = JSONObject(json)
     val run = o.optJSONObject("lastRun")
     val next = o.optJSONObject("next")?.let {
-        Next(it.getString("kind"), it.getString("ref"), it.getString("title"), it.str("amount"), parseInstant(it.str("when")),
+        Next(it.getString("kind"), it.getString("ref"), pulisciTitolo(it.getString("title")), it.str("amount"), parseInstant(it.str("when")),
             it.optBoolean("hasTime"), it.str("location"), if (it.isNull("progress")) null else it.optInt("progress"))
     }
+    val oggi = LocalDate.now(ZoneId.of("Europe/Rome"))
     return Dashboard(
         user = o.optString("user"), connected = o.optBoolean("connected"), iban = o.optString("iban"),
         syncedAt = parseInstant(run?.str("syncedAt")), syncOk = run?.optBoolean("ok", true) ?: true,
         syncError = run?.str("error"), needsReconnect = run?.optBoolean("needsReconnect") ?: false,
         next = next,
-        payments = entries(o.getJSONArray("payments")) { it.optString("statusLabel") },
-        meetings = entries(o.getJSONArray("meetings")) { "Assemblea" },
-        communications = entries(o.getJSONArray("communications")) { it.optString("type") },
-        documents = entries(o.getJSONArray("documents")) { it.optString("type") },
+        payments = entries(o.getJSONArray("payments")) { it.optString("statusLabel") }.map { pulisci(it, oggi) },
+        meetings = entries(o.getJSONArray("meetings")) { "Assemblea" }.map { pulisciAssemblea(it, oggi) },
+        communications = senzaDoppioni(entries(o.getJSONArray("communications")) { it.optString("type") }.map { pulisci(it, oggi) }),
+        documents = senzaDoppioni(entries(o.getJSONArray("documents")) { it.optString("type") }.map { pulisci(it, oggi) }),
     )
 }
 

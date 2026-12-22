@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,15 +13,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.random.Random
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 
 /**
  * Ingresso a cascata, solo la prima volta: tornando sulla sezione non si ripete sopra lo scorrimento.
@@ -41,21 +54,46 @@ fun Modifier.entra(indice: Int): Modifier {
     return this.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 16.dp.toPx() }
 }
 
-/** Barra a tacche: dice a colpo d'occhio quanto del tempo verso la scadenza è già passato. */
+/** Anello dell'attesa: si chiude man mano che la data si avvicina, con i giorni che mancano al centro. */
 @Composable
-fun TacchePercorso(valore: Float, colore: androidx.compose.ui.graphics.Color, spento: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, tacche: Int = 24) {
-    val v = valore.coerceIn(0f, 1f)
-    Canvas(modifier.fillMaxWidth().height(14.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo(v, 0f..1f) }) {
-        val spazio = 3.dp.toPx()
-        val larghezza = (size.width - spazio * (tacche - 1)) / tacche
-        val accese = (v * tacche + 0.0001f).toInt()
-        for (i in 0 until tacche) {
-            drawRoundRect(
-                color = if (i < accese) colore else spento,
-                topLeft = Offset(i * (larghezza + spazio), 0f),
-                size = Size(larghezza, size.height),
-                cornerRadius = CornerRadius(larghezza / 2f, larghezza / 2f),
-            )
+fun AnelloScadenza(valore: Float, giorni: Long, colore: Color, spento: Color, testo: Color, modifier: Modifier = Modifier) {
+    val pieno = remember { Animatable(0f) }
+    LaunchedEffect(valore) { pieno.animateTo(valore.coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing)) }
+    val detto = if (giorni < 0) "Scaduta" else if (giorni == 0L) "Oggi" else if (giorni == 1L) "Domani" else "Tra $giorni giorni"
+    Box(modifier.size(84.dp).clearAndSetSemantics { contentDescription = detto }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val spessore = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
+            val bordo = spessore.width / 2
+            val lato = Size(size.width - spessore.width, size.height - spessore.width)
+            drawArc(spento, 0f, 360f, false, Offset(bordo, bordo), lato, style = spessore)
+            drawArc(colore, -90f, 360f * pieno.value, false, Offset(bordo, bordo), lato, style = spessore)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (giorni < 0) "!" else if (giorni == 0L) "oggi" else "$giorni", fontSize = if (giorni == 0L) 18.sp else 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, color = testo)
+            if (giorni > 0) Text(if (giorni == 1L) "giorno" else "giorni", fontSize = 11.sp, lineHeight = 13.sp, color = testo)
+        }
+    }
+}
+
+/** Una manciata di coriandoli, una volta sola ogni volta che [volta] cambia. Con le animazioni spente non si vede. */
+@Composable
+fun Coriandoli(volta: Int, colori: List<Color>, modifier: Modifier = Modifier) {
+    if (volta == 0) return
+    val tempo = remember(volta) { Animatable(0f) }
+    LaunchedEffect(volta) { tempo.animateTo(1f, tween(1600, easing = LinearEasing)) }
+    val pezzi = remember(volta) {
+        val caso = Random(volta)
+        List(90) { floatArrayOf(caso.nextFloat() * 2f - 1f, 0.5f + caso.nextFloat(), caso.nextFloat() * 720f, caso.nextFloat()) }
+    }
+    Canvas(modifier.fillMaxSize()) {
+        val t = tempo.value
+        if (t >= 1f) return@Canvas
+        pezzi.forEachIndexed { i, (lato, spinta, giro, scarto) ->
+            val x = size.width / 2 + lato * size.width * 0.6f * t
+            val y = size.height * 0.4f - spinta * size.height * 0.5f * t + size.height * 0.9f * t * t
+            rotate(giro * t, Offset(x, y)) {
+                drawRect(colori[i % colori.size], Offset(x, y), Size(7.dp.toPx() + scarto * 5.dp.toPx(), 5.dp.toPx()), alpha = 1f - t * t)
+            }
         }
     }
 }
