@@ -1,29 +1,22 @@
 package app.euganeo
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,7 +39,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -201,39 +193,38 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onLogout: (
 }
 
 /**
- * Barra di navigazione flottante (Android 16): la voce attiva si allarga a molla in una pillola
- * con icona ed etichetta, le altre restano solo icone. Un tocco leggero conferma il cambio.
+ * Barra di navigazione flottante (Android 16): una pillola scorre sotto la voce attiva. Le voci non cambiano
+ * misura e la pillola si legge solo in fase di disegno, quindi il movimento non ridisegna la schermata.
  */
 @Composable
 fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     val tocco = LocalHapticFeedback.current
+    val posizione = animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow), label = "pillola")
+    val pillola = Palette.Primary
     Box(Modifier.fillMaxWidth().background(Palette.Background).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().shadow(10.dp, CircleShape).clip(CircleShape).background(Palette.Card)
-                .border(1.dp, Palette.Rule, CircleShape).padding(7.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().shadow(8.dp, CircleShape).clip(CircleShape).background(Palette.Card)
+                .border(1.dp, Palette.Rule, CircleShape).padding(6.dp)
+                .drawBehind {
+                    val larghezza = size.width / items.size
+                    drawRoundRect(pillola, Offset(posizione.value * larghezza, 0f), Size(larghezza, size.height), CornerRadius(size.height / 2f))
+                }
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { i, voce ->
                 val attiva = i == selected
-                val peso by animateFloatAsState(if (attiva) 3f else 1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "peso")
-                val fondo by animateColorAsState(if (attiva) Palette.Primary else Color.Transparent, label = "fondo")
-                val tinta by animateColorAsState(if (attiva) Palette.Card else Palette.Muted, label = "tinta")
-                val interazione = remember { MutableInteractionSource() }
-                val premuta by interazione.collectIsPressedAsState()
-                val scala by animateFloatAsState(if (premuta) 0.9f else 1f, spring(dampingRatio = 0.5f), label = "scala")
-                Row(
-                    Modifier.weight(peso).height(50.dp).graphicsLayer { scaleX = scala; scaleY = scala }.clip(CircleShape).background(fondo)
-                        .selectable(selected = attiva, interactionSource = interazione, indication = ripple(), role = Role.Tab) {
+                val tinta by animateColorAsState(if (attiva) Palette.Card else Palette.Muted, tween(200), label = "tinta")
+                Column(
+                    Modifier.weight(1f).height(54.dp).clip(CircleShape)
+                        .selectable(selected = attiva, role = Role.Tab) {
                             if (!attiva) tocco.performHapticFeedback(HapticFeedbackType.ContextClick)
                             onSelect(i)
-                        }
-                        .semantics { contentDescription = voce.label },
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                        },
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Ico(if (attiva && voce.activeIcon != null) voce.activeIcon else voce.icon, tinta, 22.dp)
-                    AnimatedVisibility(attiva, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
-                        Text(voce.label, Modifier.padding(start = 8.dp).clearAndSetSemantics { }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false)
-                    }
+                    Text(voce.label, Modifier.padding(top = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false)
                 }
             }
         }
