@@ -11,11 +11,15 @@ adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
 read W H <<< "$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')"
 scatta(){ sleep 4; adb exec-out screencap -p > schermate/$1.png; }
 tocca(){ adb shell input tap $((W*$1/100)) $((H*$2/100)); }
+premi(){ python3 .prova/tocca.py "$1"; }
 sleep 20; scatta 1-home
 adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*30/100)) 300; scatta 2-home-sotto
-tocca 30 91; scatta 3-pagamenti
-tocca 50 33; scatta 4-dettaglio
-adb shell input keyevent 4; sleep 2; tocca 50 91; scatta 5-assemblee
-tocca 70 91; scatta 6-documenti
-tocca 86 91; scatta 7-avvisi
-cat .prova/server.log
+premi Pagamenti; scatta 3-pagamenti
+premi "Rata spese condominiali · 3° trimestre"; scatta 4-dettaglio
+adb shell input keyevent 4; sleep 2
+premi Assemblee; scatta 5-assemblee
+premi Documenti; scatta 6-documenti
+premi Avvisi; scatta 7-avvisi
+premi Panoramica; adb shell input swipe $((W/2)) $((H*30/100)) $((W/2)) $((H*80/100)) 200; sleep 2
+tocca 92 9; scatta 8-esci
+premi Esci; scatta 9-accesso

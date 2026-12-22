@@ -168,30 +168,22 @@ private fun Root(code: String?, consumeCode: () -> Unit) {
 private fun SetupScreen(onDone: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val parsed = Api.normalizeSite(text)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Euganeo Casa", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.padding(8.dp))
-        Text("Scrivi l’indirizzo del sito della dashboard. Lo stesso indirizzo serve per accedere e per gli aggiornamenti.")
-        Spacer(Modifier.padding(8.dp))
+    Benvenuto("Scrivi l’indirizzo del sito della dashboard: serve per accedere e per gli aggiornamenti.") {
         OutlinedTextField(
             text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Indirizzo del sito") },
             placeholder = { Text("il-tuo-progetto.vercel.app") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         )
-        Spacer(Modifier.padding(8.dp))
-        Button({ parsed?.let(onDone) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = parsed != null) { Text("Continua") }
+        Button({ parsed?.let(onDone) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = parsed != null) { Text("Continua") }
     }
 }
 
 @Composable
 private fun LoginScreen(site: String, busy: Boolean, onStart: () -> Unit, onChangeSite: () -> Unit) {
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Euganeo Casa", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.padding(8.dp))
-        Text("Pagamenti, assemblee e documenti del condominio. L’accesso si fa con il tuo account Google, nel browser.")
-        Spacer(Modifier.padding(8.dp))
-        Button(onStart, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (busy) "Accesso in corso…" else "Accedi con Google") }
-        TextButton(onChangeSite, Modifier.heightIn(min = 48.dp)) { Text("Cambia sito ($site)") }
+    Benvenuto("Pagamenti, assemblee e documenti del condominio, sempre a portata di mano.") {
+        Button(onStart, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !busy) { Text(if (busy) "Accesso in corso…" else "Accedi con Google") }
+        Text("L’accesso si apre nel browser e torna da solo all’app.", fontSize = 13.sp, color = Palette.Muted)
+        TextButton(onChangeSite, Modifier.heightIn(min = 48.dp)) { Text("Cambia sito") }
     }
 }
 
@@ -377,10 +369,22 @@ private fun HomeTab(
     onSync: () -> Unit, onLogout: () -> Unit, onNext: (String) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    LazyColumn(Modifier.fillMaxSize().background(Palette.Background)) {
+    var esco by remember { mutableStateOf(false) }
+    if (esco) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { esco = false },
+        title = { Text("Uscire dall’account?") },
+        text = { Text("Per rientrare dovrai accedere di nuovo con Google.") },
+        confirmButton = { TextButton({ esco = false; onLogout() }) { Text("Esci") } },
+        dismissButton = { TextButton({ esco = false }) { Text("Annulla") } },
+    )
+    val elenco = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Scorrendo oltre la testata, una fascia verde tiene leggibile la barra di stato.
+    val coperta by remember { androidx.compose.runtime.derivedStateOf { elenco.firstVisibleItemIndex > 0 || elenco.firstVisibleItemScrollOffset > 120 } }
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize().background(Palette.Background), state = elenco) {
         item {
             HomeBand(
-                if (loading) "Aggiorno…" else "Ultimo aggiornamento: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync, onLogout = onLogout,
+                if (loading) "Aggiorno…" else "Ultimo aggiornamento: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync, onLogout = { esco = true },
             )
         }
         item {
@@ -421,6 +425,8 @@ private fun HomeTab(
                 NovitaSection(site)
             }
         }
+    }
+    if (coperta) StatusStrip()
     }
 }
 
