@@ -1,7 +1,9 @@
 set -x
 P=app.euganeo.casa
 mkdir -p schermate
-(cd .prova/www && python3 -m http.server 8000 > ../server.log 2>&1 &)
+python3 -m http.server 8000 --directory .prova/www </dev/null > .prova/server.log 2>&1 &
+SERVER=$!
+trap 'kill $SERVER' EXIT
 adb install android/app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
