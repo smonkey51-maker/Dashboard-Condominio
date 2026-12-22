@@ -120,9 +120,14 @@ fun ListRow(
                 color = if (muted) Palette.Ink.copy(alpha = .72f) else Palette.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (!meta.isNullOrBlank()) Text(meta, fontSize = 13.5.sp, color = Palette.Muted)
-            if (chip != null) Box(Modifier.padding(top = 4.dp)) { Chip(chip) }
+            if (chip != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chip(chip)
+                Spacer(Modifier.weight(1f))
+                if (side != null) Text(side, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary, maxLines = 1)
+            }
         }
-        if (side != null) Text(side, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary, maxLines = 1)
+        // Senza etichetta di stato il dettaglio a lato resta accanto alla freccia.
+        if (chip == null && side != null) Text(side, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary, maxLines = 1)
         Ico(R.drawable.ic_chevron, Palette.Sage, 20.dp)
     }
 }
