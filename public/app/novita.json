@@ -1,5 +1,10 @@
 [
  {
+  "build": 15,
+  "data": "2026-12-22",
+  "testo": "Android 16: barra a pillola, transizioni a molla e Indietro predittivo"
+ },
+ {
   "build": 14,
   "data": "2026-12-22",
   "testo": "App Android: aggiorna strumenti e librerie alle ultime versioni"
