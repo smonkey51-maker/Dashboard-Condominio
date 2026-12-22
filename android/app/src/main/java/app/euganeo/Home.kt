@@ -66,15 +66,14 @@ internal fun Panoramica(
 ) {
     var profilo by remember { mutableStateOf(false) }
     if (profilo) Profilo(d, site, loading, onSync, onLogout) { profilo = false }
-    val scorre = rememberScrollState()
-    Box(Modifier.fillMaxSize().background(Palette.Background)) {
-    Column(Modifier.fillMaxSize().verticalScroll(scorre)) {
+    UnaSchermata {
+    Column(Modifier.fillMaxSize().background(Palette.Background)) {
     HomeBand(if (loading) "Aggiorno…" else "Ultimo aggiornamento: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync) { profilo = true }
     // Il foglio chiaro sale sopra la foto, come sul sito.
     Column(
-        Modifier.fillMaxWidth().offset(y = (-28).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Palette.Background)
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.weight(1f).fillMaxWidth().offset(y = (-28).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Palette.Background)
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (d.needsReconnect || !d.syncOk || !d.connected) {
             val context = LocalContext.current
@@ -90,12 +89,9 @@ internal fun Panoramica(
         }
         error?.let { Notice(it, error = true) }
         Box(Modifier.entra(0)) { SchedaPagare(d, onOpen, onPagamenti) }
-        Box(Modifier.entra(1)) { SchedaNuove(nuove, onOpen, onComunicazioni) }
+        Box(Modifier.weight(1f).entra(1)) { SchedaNuove(nuove, onOpen, onComunicazioni) }
     }
     }
-    // Scorrendo oltre la testata, una fascia verde tiene leggibile la barra di stato.
-    val coperta by remember { androidx.compose.runtime.derivedStateOf { scorre.value > 120 } }
-    if (coperta) StatusStrip()
     }
 }
 
@@ -158,7 +154,10 @@ private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: ()
             )
             Ico(R.drawable.ic_chevron, Palette.Sage, 20.dp)
         }
-        nuove.take(3).forEach { e -> ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) }
+        QuantoBasta(
+            nuove.map { e -> Pezzo { ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) } },
+            Modifier.weight(1f).fillMaxWidth(), spazio = 8.dp,
+        ) { VediTutto("Vedi tutte", onTutte) }
     }
 }
 
