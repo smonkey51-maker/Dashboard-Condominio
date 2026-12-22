@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,10 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 
-/** Lascia libera la barra di stato. */
+/** Fascia verde sotto la barra di stato, come nelle pagine interne del sito. */
 @Composable
 fun StatusStrip() {
-    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Palette.Background))
+    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Palette.Band))
 }
 
 @Composable
@@ -89,7 +88,7 @@ fun Chip(text: String) {
         else -> Triple(Palette.SageContainer, Palette.Ink, null)
     }
     Text(
-        text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (text == "Pagamento confermato") "Pagato" else text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(CircleShape).background(bg).let { if (border != null) it.border(1.dp, border, CircleShape) else it }
             .padding(horizontal = 10.dp, vertical = 3.dp),
     )
@@ -98,8 +97,7 @@ fun Chip(text: String) {
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.Card)
-            .border(BorderStroke(1.dp, Palette.Rule), RoundedCornerShape(20.dp)),
+        modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Palette.Card),
     ) { content() }
 }
 
@@ -110,7 +108,8 @@ fun ListRow(
     chip: String? = null, side: String? = null, muted: Boolean = false, unread: Boolean = false,
 ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Palette.Card)
+            .heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         IconTile(kind)
@@ -123,7 +122,7 @@ fun ListRow(
             if (chip != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 // L'importo si misura per primo: l'etichetta si accorcia se lo spazio non basta.
                 Box(Modifier.weight(1f).padding(end = 8.dp)) { Chip(chip) }
-                if (side != null) Text(side, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary, maxLines = 1)
+                if (side != null) Text(side, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, maxLines = 1, style = Tabellari)
             }
         }
         // Senza etichetta di stato il dettaglio a lato resta accanto alla freccia.
@@ -132,14 +131,53 @@ fun ListRow(
     }
 }
 
+/** Cifre tutte della stessa larghezza, così gli importi si incolonnano. */
+val Tabellari @Composable get() = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+
 @Composable
 fun RowsCard(content: @Composable () -> Unit) {
-    Card { Column { content() } }
+    // Niente riquadro attorno agli elenchi: ogni riga è la sua scheda, staccata di poco dalle altre.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 @Composable
 fun RowDivider() {
-    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(Palette.Rule))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
+}
+
+/** Intestazione verde con la foto del palazzo, come nella Panoramica del sito. */
+@Composable
+fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: () -> Unit) {
+    Box(Modifier.fillMaxWidth().background(Palette.Band)) {
+        Image(
+            painterResource(R.drawable.header), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopEnd,
+        )
+        // Velo scuro dalla parte delle scritte: il palazzo resta a destra senza passarci dietro.
+        val banda = Palette.Band
+        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to banda, 0.5f to banda.copy(alpha = 0.85f), 0.85f to Color.Transparent)))
+        Row(
+            // Il margine in basso tiene le scritte sopra il foglio chiaro, che copre gli ultimi 28 dp.
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 14.dp, bottom = 28.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text("Euganeo Casa", fontSize = 26.sp, color = Color.White, fontWeight = FontWeight.Normal)
+                Text("Condominio Euganeo", fontSize = 14.sp, color = Color(0xFFCEE3DF))
+                Row(
+                    Modifier.heightIn(min = 44.dp).clickable(onClick = onSync), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (problem) Palette.Accent else Palette.Dot))
+                    Text(syncText, fontSize = 13.sp, color = Color(0xFFE7F5F3))
+                }
+            }
+            Box(Modifier.size(48.dp).clickable(onClickLabel = "Profilo e impostazioni", role = Role.Button, onClick = onProfilo), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(32.dp).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    Ico(R.drawable.ic_user, Color.White, 22.dp)
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -150,7 +188,7 @@ fun RowDivider() {
 fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     val tocco = LocalHapticFeedback.current
     val posizione = animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow), label = "pillola")
-    val pillola = Palette.Primary
+    val pillola = Palette.SageContainer
     Box(Modifier.fillMaxWidth().background(Palette.Background).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().shadow(8.dp, CircleShape).clip(CircleShape).background(Palette.Card)
@@ -164,7 +202,7 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
         ) {
             items.forEachIndexed { i, voce ->
                 val attiva = i == selected
-                val tinta by animateColorAsState(if (attiva) Palette.Card else Palette.Muted, tween(200), label = "tinta")
+                val tinta by animateColorAsState(if (attiva) Palette.Primary else Palette.Muted, tween(200), label = "tinta")
                 Column(
                     Modifier.weight(1f).height(54.dp).clip(CircleShape)
                         .selectable(selected = attiva, role = Role.Tab) {

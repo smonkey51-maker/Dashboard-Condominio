@@ -3,6 +3,17 @@ package app.euganeo
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,9 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -39,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +62,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, contenuto: LazyListScop
         LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(titolo, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                    Text(titolo, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
                     if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
                 }
             }
@@ -77,7 +86,7 @@ private fun LazyListScope.sezione(titolo: String?, voci: List<Entry>, vuoto: Str
     if (titolo != null) item { Text(titolo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, modifier = Modifier.padding(top = 8.dp)) }
     if (nota != null) item { Text(nota, fontSize = 13.5.sp, lineHeight = 19.sp, color = Palette.Muted) }
     if (voci.isEmpty()) item { Text(vuoto!!, color = Palette.Muted) }
-    else item { RowsCard { voci.forEachIndexed { i, e -> if (i > 0) RowDivider(); riga(e) } } }
+    else item { RowsCard { voci.forEachIndexed { i, e -> riga(e) } } }
 }
 
 private fun plurale(n: Int, uno: String, tanti: String) = if (n == 1) "1 $uno" else "$n $tanti"
@@ -85,6 +94,13 @@ private fun plurale(n: Int, uno: String, tanti: String) = if (n == 1) "1 $uno" e
 private fun Entry.contiene(testo: String): Boolean {
     val t = testo.trim()
     return t.isEmpty() || listOfNotNull(title, subject, summary).any { it.contains(t, ignoreCase = true) }
+}
+
+/** La riga dei filtri esce dal margine della pagina, così le pillole scorrono fino al bordo dello schermo. */
+private fun Modifier.finoAiBordi(): Modifier = layout { misurabile, vincoli ->
+    val margine = 20.dp.roundToPx()
+    val p = misurabile.measure(vincoli.copy(minWidth = vincoli.maxWidth + margine * 2, maxWidth = vincoli.maxWidth + margine * 2))
+    layout(vincoli.maxWidth, p.height) { p.place(-margine, 0) }
 }
 
 /** Ai lati i filtri sfumano invece di tagliarsi di netto. */
@@ -98,7 +114,18 @@ private fun Modifier.sfumaLati(): Modifier = this
 
 @Composable
 private fun Cerca(testo: String, suggerimento: String, onCambia: (String) -> Unit) {
-    OutlinedTextField(testo, onCambia, Modifier.fillMaxWidth(), placeholder = { Text(suggerimento) }, singleLine = true)
+    OutlinedTextField(
+        testo, onCambia, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
+        placeholder = { Text(suggerimento, color = Palette.Muted) },
+        leadingIcon = { Ico(R.drawable.ic_search, Palette.Primary, 20.dp) },
+        trailingIcon = if (testo.isEmpty()) null else {
+            { IconButton({ onCambia("") }) { Icon(painterResource(R.drawable.ic_close), "Cancella la ricerca", Modifier.size(18.dp), tint = Palette.Muted) } }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Palette.Card, unfocusedContainerColor = Palette.Card,
+            focusedBorderColor = Palette.Primary, unfocusedBorderColor = Color.Transparent,
+        ),
+    )
 }
 
 private fun nascondi(iban: String): String {
@@ -118,15 +145,45 @@ private fun Bonifico(iban: String) {
         onDispose { finestra?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
     Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Bonifico condominiale", fontSize = 13.sp, color = Palette.Muted)
-            Text(if (mostrato) iban.replace(" ", "").chunked(4).joinToString(" ") else nascondi(iban), fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = Palette.Ink)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ mostrato = !mostrato }, Modifier.heightIn(min = 44.dp)) { Text(if (mostrato) "Nascondi" else "Mostra") }
-                OutlinedButton({
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
-                    toast(context, "IBAN completo copiato")
-                }, Modifier.heightIn(min = 44.dp)) { Text("Copia IBAN") }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("IBAN per il bonifico", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.Muted)
+                TextButton({ mostrato = !mostrato }, Modifier.heightIn(min = 48.dp)) { Text(if (mostrato) "Nascondi" else "Mostra") }
+            }
+            Text(
+                if (mostrato) iban.replace(" ", "").chunked(4).joinToString(" ") else nascondi(iban),
+                style = Tabellari, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
+            )
+            FilledTonalButton({
+                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
+                toast(context, "IBAN completo copiato")
+            }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Text("Copia IBAN", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+/** Una rata: titolo, scadenza e stato a sinistra, importo a destra. */
+@Composable
+private fun Rata(e: Entry, onClick: () -> Unit) {
+    val pagata = e.paid || e.label == "Pagamento confermato"
+    val (stato, fondo, tinta) = when {
+        pagata -> Triple("Pagato", Color(0xFFE6F4EA), Color(0xFF1E7E34))
+        e.section == "arrivo" && daPagare(e) -> Triple("Da pagare", Color(0xFFFCE8E6), Color(0xFFC5221F))
+        else -> Triple(e.label, Palette.ChipNeutral, Palette.Ink)
+    }
+    Card(Modifier.clickable(onClick = onClick)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(e.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                e.due?.let { Text("Scadenza: ${short(it)}", fontSize = 13.5.sp, color = Palette.Muted) }
+                if (stato.isNotBlank()) Text(
+                    stato, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tinta, maxLines = 1,
+                    modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).background(fondo).padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                e.amount?.let { Text(it, style = Tabellari, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, maxLines = 1) }
+                Ico(R.drawable.ic_chevron, Palette.Muted, 20.dp)
             }
         }
     }
@@ -141,18 +198,16 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
         tutti.count { it.section == "storico" } to "nello storico",
     ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" } + " · dati letti dalle email, non da estratti conto"
     val visibili = if (solo) tutti.filter(::daPagare) else tutti
-    val riga: @Composable (Entry) -> Unit = { e ->
-        ListRow(
-            Kind.Payment, e.title, e.due?.let { "Scadenza ${short(it)}" }, { onOpen(e) }, chip = e.label.ifBlank { null }, side = e.amount,
-            muted = e.section != "arrivo",
-        )
-    }
+    val riga: @Composable (Entry) -> Unit = { e -> Rata(e) { onOpen(e) } }
     Pagina("Pagamenti", sottotitolo) {
         if (d.iban.isNotBlank()) item { Bonifico(d.iban) }
         item {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Solo da pagare", Modifier.weight(1f), color = Palette.Ink, fontSize = 15.sp)
-                Switch(checked = solo, onCheckedChange = { solo = it })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (solo) "Scadenze aperte" else "Tutte le rate", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                FilterChip(
+                    solo, { solo = !solo }, { Text("Solo da pagare") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card),
+                )
             }
         }
         sezione("In arrivo", visibili.filter { it.section == "arrivo" }, "Nessuna scadenza in arrivo.", riga = riga)
@@ -169,7 +224,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     val prossime = d.meetings.filter { !it.past }
     val storico = d.meetings.filter { it.past }.reversed()
     val verbali = d.documents.filter { it.subject.orEmpty().contains("verbale", true) || it.title.contains("verbale", true) }
-    val quando = { e: Entry -> if (e.whenKnown) day(e.due, e.hasTime) else "Email del ${short(e.date)}" }
+    val quando = { e: Entry -> if (e.whenKnown) day(e.due, e.hasTime) else "Ricevuto il ${short(e.date)}" }
     val riga: @Composable (Entry) -> Unit = { e ->
         ListRow(Kind.Meeting, e.title, listOfNotNull(quando(e), e.location).joinToString(" · "), { onOpen(e) }, muted = e.past, chip = if (e.whenKnown) null else "Da verificare")
     }
@@ -197,12 +252,24 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     }
 }
 
+/** Un filtro a pillola: bianco senza bordo, verde pieno quando è scelto. */
+@Composable
+private fun Pillolina(scelto: Boolean, testo: String, onClick: () -> Unit) {
+    FilterChip(
+        scelto, onClick, { Text(testo, fontWeight = if (scelto) FontWeight.SemiBold else FontWeight.Normal) },
+        shape = RoundedCornerShape(10.dp), border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Palette.Card, labelColor = Palette.Ink, selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card,
+        ),
+    )
+}
+
 /** Un filtro a tendina: il chip mostra la scelta, `null` è "tutti". */
 @Composable
 private fun Tendina(tutti: String, scelta: String?, voci: List<String>, onScegli: (String?) -> Unit) {
     var aperta by remember { mutableStateOf(false) }
     Column {
-        FilterChip(scelta != null, { aperta = true }, { Text((scelta ?: tutti) + "  ▾") })
+        Pillolina(scelta != null, (scelta ?: tutti) + "  ▾") { aperta = true }
         DropdownMenu(aperta, { aperta = false }) {
             DropdownMenuItem({ Text(tutti) }, { onScegli(null); aperta = false })
             voci.forEach { v -> DropdownMenuItem({ Text(v) }, { onScegli(v); aperta = false }) }
@@ -226,7 +293,7 @@ fun Documenti(tutti: List<Entry>, onOpen: (Entry) -> Unit) {
     Pagina("Documenti", plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "") {
         item { Cerca(testo, "Cerca per titolo o contenuto") { testo = it } }
         item {
-            LazyRow(Modifier.sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+            LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
                 item { Tendina("Tutti gli anni", anno, tutti.map { it.year }.filter { it > 0 }.distinct().sortedDescending().map { it.toString() }) { anno = it } }
                 item { Tendina("Tutte le tipologie", tipo, tutti.map { it.label }.distinct().sorted()) { tipo = it } }
                 item { Tendina("Più recenti", ordine, listOf("Meno recenti", "Titolo A–Z")) { ordine = it } }
@@ -253,9 +320,9 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
     Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni")) {
         item { Cerca(testo, "Cerca nelle comunicazioni") { testo = it } }
         item {
-            LazyRow(Modifier.sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                item { FilterChip(gruppo == null, { gruppo = null }, { Text("Tutte") }) }
-                items(GRUPPI.map { it.first }) { g -> FilterChip(gruppo == g, { gruppo = g }, { Text(g) }) }
+            LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
+                item { Pillolina(gruppo == null, "Tutte") { gruppo = null } }
+                items(GRUPPI.map { it.first }) { g -> Pillolina(gruppo == g, g) { gruppo = g } }
             }
         }
         sezione(null, visibili, "Nessuna comunicazione corrisponde alla ricerca.") { e ->

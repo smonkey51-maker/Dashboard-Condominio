@@ -1,6 +1,7 @@
 package app.euganeo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,20 +31,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 // La Panoramica risponde a due domande sole: devo pagare, e quanto? C'è qualcosa di nuovo?
-
-private val OGGI = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
 
 /** Quello che c'è da pagare: somma delle voci non ancora scadute, più quelle da controllare. */
 internal data class DaPagare(val voci: List<Entry>, val totale: Double, val senzaImporto: Int, val superate: Int)
@@ -69,22 +66,16 @@ internal fun Panoramica(
 ) {
     var profilo by remember { mutableStateOf(false) }
     if (profilo) Profilo(d, site, loading, onSync, onLogout) { profilo = false }
+    val scorre = rememberScrollState()
+    Box(Modifier.fillMaxSize().background(Palette.Background)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scorre)) {
+    HomeBand(if (loading) "Aggiorno…" else "Ultimo aggiornamento: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync) { profilo = true }
+    // Il foglio chiaro sale sopra la foto, come sul sito.
     Column(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(0f to Palette.SageContainer, 0.5f to Palette.Background))
-            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+        Modifier.fillMaxWidth().offset(y = (-28).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Palette.Background)
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(if (loading) "Aggiorno…" else LocalDate.now(TZ).format(OGGI).replaceFirstChar { it.uppercase() }, fontSize = 14.sp, color = Palette.Muted)
-                Text("Euganeo Casa", fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-            }
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).background(Palette.Card).clickable(onClickLabel = "Profilo e impostazioni", role = Role.Button) { profilo = true },
-                contentAlignment = Alignment.Center,
-            ) { Ico(R.drawable.ic_user, Palette.Primary, 24.dp) }
-        }
         if (d.needsReconnect || !d.syncOk || !d.connected) {
             val context = LocalContext.current
             Notice(
@@ -101,12 +92,17 @@ internal fun Panoramica(
         Box(Modifier.entra(0)) { SchedaPagare(d, onOpen, onPagamenti) }
         Box(Modifier.entra(1)) { SchedaNuove(nuove, onOpen, onComunicazioni) }
     }
+    }
+    // Scorrendo oltre la testata, una fascia verde tiene leggibile la barra di stato.
+    val coperta by remember { androidx.compose.runtime.derivedStateOf { scorre.value > 120 } }
+    if (coperta) StatusStrip()
+    }
 }
 
 @Composable
-private fun Riquadro(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun Riquadro(onClick: () -> Unit, quieto: Boolean = false, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.Card).clickable(onClick = onClick).padding(22.dp),
+        Modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (quieto) Palette.SageContainer else Palette.Card).clickable(onClick = onClick).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -119,21 +115,21 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
     Riquadro({
         tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
         if (p.voci.size == 1 && prima != null) onOpen(prima) else onTutti()
-    }) {
+    }, quieto = prima == null && p.senzaImporto == 0 && p.superate == 0) {
         if (prima == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(Palette.ChipDone), contentAlignment = Alignment.Center) {
-                    Text("✓", fontSize = 28.sp, fontWeight = FontWeight.Black, color = Palette.Primary)
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Palette.Primary), contentAlignment = Alignment.Center) {
+                    Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.Card)
                 }
-                Spacer(Modifier.width(16.dp))
-                Text(if (p.senzaImporto > 0) "Importo da controllare" else "Niente da pagare", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                Spacer(Modifier.width(12.dp))
+                Text(if (p.senzaImporto > 0) "Importo da controllare" else "Niente da pagare", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary)
             }
         } else {
             val giorni = prima.due?.atZone(TZ)?.toLocalDate()?.let { ChronoUnit.DAYS.between(LocalDate.now(TZ), it) }
             Text("Da pagare", fontSize = 15.sp, color = Palette.Muted)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(euro(p.totale), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1)
+                    Text(euro(p.totale), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1, style = Tabellari)
                     Text(
                         (prima.due?.let { "entro il ${day(it)}" } ?: "scadenza da verificare") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
                         fontSize = 15.sp, color = Palette.Ink,
@@ -154,18 +150,15 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
 
 @Composable
 private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.Card).padding(vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onTutte).heightIn(min = 56.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onTutte).heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when (nuove.size) { 0 -> "Nessuna nuova comunicazione"; 1 -> "1 nuova comunicazione"; else -> "${nuove.size} nuove comunicazioni" },
                 Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
             )
             Ico(R.drawable.ic_chevron, Palette.Sage, 20.dp)
         }
-        nuove.take(3).forEach { e ->
-            RowDivider()
-            ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
-        }
+        nuove.take(3).forEach { e -> ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) }
     }
 }
 

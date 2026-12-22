@@ -40,7 +40,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -124,7 +123,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) pendingSezione = intent?.getStringExtra("sezione")
         Avvisi.pianifica(this)
         AvvisoAggiornamento.pianifica(this)
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode, pendingSezione, { pendingSezione = null }) { pendingCode = null } } } }
     }
 
@@ -201,7 +200,7 @@ private fun LoginScreen(site: String, busy: Boolean, onStart: () -> Unit, onChan
 }
 
 private enum class Tab(val bar: BarItem) {
-    Home(BarItem("Panoramica", R.drawable.ic_home, R.drawable.ic_home_filled)),
+    Home(BarItem("Home", R.drawable.ic_home, R.drawable.ic_home_filled)),
     Payments(BarItem("Pagamenti", R.drawable.ic_coin)),
     Meetings(BarItem("Assemblee", R.drawable.ic_users)),
     Docs(BarItem("Documenti", R.drawable.ic_file)),
@@ -458,7 +457,7 @@ private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Uni
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                     IconTile(if (e.amount != null || e.section.isNotEmpty()) Kind.Payment else kindOf(e.label), 44.dp)
-                    Text(e.title, fontSize = 26.sp, lineHeight = 30.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, color = Palette.Primary, modifier = Modifier.weight(1f))
+                    Text(e.title, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, modifier = Modifier.weight(1f))
                 }
             }
             item { Scheda(e, dash) }
@@ -500,7 +499,6 @@ private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Uni
             if (collegate.isNotEmpty()) {
                 item { Text("Collegati", color = Palette.Primary, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 item { RowsCard { collegate.forEachIndexed { i, c ->
-                    if (i > 0) RowDivider()
                     ListRow(kindOf(c.label), c.title, short(c.date), { onOpen(c) })
                 } } }
             }

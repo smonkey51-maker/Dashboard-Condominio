@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,7 +36,7 @@ fun Benvenuto(testo: String, comandi: @Composable ColumnScope.() -> Unit) {
             Modifier.fillMaxWidth().navigationBarsPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Euganeo Casa", fontSize = 34.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, color = Palette.Primary)
+            Text("Euganeo Casa", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
             Text(testo, fontSize = 16.sp, lineHeight = 23.sp, color = Palette.Ink, textAlign = TextAlign.Center)
             comandi()
         }

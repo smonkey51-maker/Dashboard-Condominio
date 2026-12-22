@@ -5,11 +5,15 @@ import java.time.LocalDate
 // I dati arrivano da email: prima di mostrarli si sistemano titoli, date impossibili e doppioni.
 
 fun pulisciTitolo(t: String): String = t
+    // Prefissi da oggetto dell'email: risposte, inoltri e il nome del condominio, che qui è sempre quello.
+    .replace(Regex("""^\s*((re|r|fwd|fw|i)\s*:\s*)+""", RegexOption.IGNORE_CASE), "")
+    .replace(Regex("""^\s*cond(o)?minio\s+euganeo\s*[-–—:|]\s*(?=.*[\p{L}\p{N}])""", RegexOption.IGNORE_CASE), "")
     .replace(Regex("""\bCONDMINIO\b""", RegexOption.IGNORE_CASE), "CONDOMINIO")
     .replace(Regex("""\bassemblea a invio\b""", RegexOption.IGNORE_CASE), "assemblea e invio")
     .replace(Regex("""\s*[-–—]+\s*$"""), "")
     .replace(Regex("""\s{2,}"""), " ")
     .trim().removeSurrounding("\"").removeSurrounding("'").trim()
+    .replaceFirstChar { it.uppercase() }
 
 /** La data scritta nel titolo ("assemblea del 11-02-2026"), se c'è ed è una data vera. */
 fun dataNelTitolo(t: String): LocalDate? {
