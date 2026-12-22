@@ -65,10 +65,12 @@ private fun schema(t: Tinte, scuro: Boolean) = if (scuro) darkColorScheme(
     background = t.background, onBackground = t.ink, surface = t.background, onSurface = t.ink,
     surfaceVariant = t.sageContainer, onSurfaceVariant = t.muted, primary = t.primary, onPrimary = t.background,
     outline = t.outline, error = t.error,
+    surfaceContainerLow = t.card, surfaceContainer = t.card, surfaceContainerHigh = t.card, surfaceContainerHighest = t.sageContainer,
 ) else lightColorScheme(
     background = t.background, onBackground = t.ink, surface = t.background, onSurface = t.ink,
     surfaceVariant = t.sageContainer, onSurfaceVariant = t.muted, primary = t.primary, onPrimary = t.card,
     outline = t.outline, error = t.error,
+    surfaceContainerLow = t.card, surfaceContainer = t.card, surfaceContainerHigh = t.card, surfaceContainerHighest = t.sageContainer,
 )
 
 /** Angoli morbidi su tutti i componenti, come nelle schede. */
