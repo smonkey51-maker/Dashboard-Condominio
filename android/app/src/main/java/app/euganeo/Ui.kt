@@ -150,7 +150,8 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: 
             painterResource(R.drawable.header), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth, alignment = Alignment.TopEnd,
         )
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 14.dp),
+            // Il margine in basso tiene le scritte sopra il foglio chiaro, che copre gli ultimi 28 dp.
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 14.dp, bottom = 28.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
