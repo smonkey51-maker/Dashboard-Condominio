@@ -27,11 +27,11 @@ class Tinte(
 )
 
 private val Giorno = Tinte(
-    background = Color(0xFFF6F7F6), ink = Color(0xFF1E2B26), muted = Color(0xFF5B6F66), primary = Color(0xFF2E5A44),
+    background = Color(0xFFF6F8F7), ink = Color(0xFF1A211E), muted = Color(0xFF63706A), primary = Color(0xFF2B5B44),
     band = Color(0xFF0F3D34), card = Color(0xFFFFFFFF), rule = Color(0xFFE6E8E6), outline = Color(0xFFBDB6A8),
-    sage = Color(0xFF73877D), sageContainer = Color(0xFFE8EDE9), terracotta = Color(0xFF8F4F34),
+    sage = Color(0xFF73877D), sageContainer = Color(0xFFE6EFEA), terracotta = Color(0xFF8F4F34),
     terracottaContainer = Color(0xFFF4E3DA), onTerracottaContainer = Color(0xFF5E331F), accent = Color(0xFFC48C70),
-    chipNeutral = Color(0xFFE9E3D8), chipDone = Color(0xFFE1E9E4), error = Color(0xFFA63A2B), dot = Color(0xFF28B382),
+    chipNeutral = Color(0xFFE9E3D8), chipDone = Color(0xFFE6EFEA), error = Color(0xFFA63A2B), dot = Color(0xFF28B382),
 )
 
 private val LocalTinte = staticCompositionLocalOf { Giorno }

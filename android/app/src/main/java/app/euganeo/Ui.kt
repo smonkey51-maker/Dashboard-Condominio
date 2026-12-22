@@ -150,7 +150,7 @@ fun RowDivider() {
 fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: () -> Unit) {
     Box(Modifier.fillMaxWidth().background(Palette.Band)) {
         Image(
-            painterResource(R.drawable.header), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth, alignment = Alignment.TopEnd,
+            painterResource(R.drawable.header), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopEnd,
         )
         Row(
             // Il margine in basso tiene le scritte sopra il foglio chiaro, che copre gli ultimi 28 dp.

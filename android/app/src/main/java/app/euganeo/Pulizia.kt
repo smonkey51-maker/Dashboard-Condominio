@@ -7,7 +7,7 @@ import java.time.LocalDate
 fun pulisciTitolo(t: String): String = t
     // Prefissi da oggetto dell'email: risposte, inoltri e il nome del condominio, che qui è sempre quello.
     .replace(Regex("""^\s*((re|r|fwd|fw|i)\s*:\s*)+""", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("""^\s*cond(o)?minio\s+euganeo\s*[-–—:|]\s*""", RegexOption.IGNORE_CASE), "")
+    .replace(Regex("""^\s*cond(o)?minio\s+euganeo\s*[-–—:|]\s*(?=.*[\p{L}\p{N}])""", RegexOption.IGNORE_CASE), "")
     .replace(Regex("""\bCONDMINIO\b""", RegexOption.IGNORE_CASE), "CONDOMINIO")
     .replace(Regex("""\bassemblea a invio\b""", RegexOption.IGNORE_CASE), "assemblea e invio")
     .replace(Regex("""\s*[-–—]+\s*$"""), "")

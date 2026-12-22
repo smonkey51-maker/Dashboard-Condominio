@@ -100,9 +100,9 @@ internal fun Panoramica(
 }
 
 @Composable
-private fun Riquadro(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun Riquadro(onClick: () -> Unit, quieto: Boolean = false, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Palette.Card).clickable(onClick = onClick).padding(22.dp),
+        Modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (quieto) Palette.SageContainer else Palette.Card).clickable(onClick = onClick).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -115,14 +115,14 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
     Riquadro({
         tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
         if (p.voci.size == 1 && prima != null) onOpen(prima) else onTutti()
-    }) {
+    }, quieto = prima == null && p.senzaImporto == 0 && p.superate == 0) {
         if (prima == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(Palette.ChipDone), contentAlignment = Alignment.Center) {
-                    Text("✓", fontSize = 28.sp, fontWeight = FontWeight.Black, color = Palette.Primary)
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Palette.Primary), contentAlignment = Alignment.Center) {
+                    Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.Card)
                 }
-                Spacer(Modifier.width(16.dp))
-                Text(if (p.senzaImporto > 0) "Importo da controllare" else "Niente da pagare", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                Spacer(Modifier.width(12.dp))
+                Text(if (p.senzaImporto > 0) "Importo da controllare" else "Niente da pagare", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary)
             }
         } else {
             val giorni = prima.due?.atZone(TZ)?.toLocalDate()?.let { ChronoUnit.DAYS.between(LocalDate.now(TZ), it) }
