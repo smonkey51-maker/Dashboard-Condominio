@@ -53,7 +53,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, contenuto: LazyListScop
         LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(titolo, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                    Text(titolo, fontSize = 32.sp, lineHeight = 36.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, color = Palette.Primary)
                     if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
                 }
             }

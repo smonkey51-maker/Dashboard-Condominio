@@ -54,10 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 
-/** Lascia libera la barra di stato. */
+/** Fascia verde sotto la barra di stato, come nelle pagine interne del sito. */
 @Composable
 fun StatusStrip() {
-    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Palette.Background))
+    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Palette.Band))
 }
 
 @Composable
@@ -140,6 +140,37 @@ fun RowsCard(content: @Composable () -> Unit) {
 @Composable
 fun RowDivider() {
     Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(Palette.Rule))
+}
+
+/** Intestazione verde con la foto del palazzo, come nella Panoramica del sito. */
+@Composable
+fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: () -> Unit) {
+    Box(Modifier.fillMaxWidth().background(Palette.Band)) {
+        Image(
+            painterResource(R.drawable.header), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth, alignment = Alignment.TopEnd,
+        )
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text("Euganeo Casa", fontSize = 26.sp, color = Color.White, fontWeight = FontWeight.Normal)
+                Text("Condominio Euganeo", fontSize = 14.sp, color = Color(0xFFCEE3DF))
+                Row(
+                    Modifier.heightIn(min = 44.dp).clickable(onClick = onSync), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (problem) Palette.Accent else Palette.Dot))
+                    Text(syncText, fontSize = 13.sp, color = Color(0xFFE7F5F3))
+                }
+            }
+            Box(Modifier.size(48.dp).clickable(onClickLabel = "Profilo e impostazioni", role = Role.Button, onClick = onProfilo), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(32.dp).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    Ico(R.drawable.ic_user, Color.White, 22.dp)
+                }
+            }
+        }
+    }
 }
 
 /**
