@@ -149,7 +149,6 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
     }
     Pagina("Pagamenti", sottotitolo) {
         if (d.iban.isNotBlank()) item { Bonifico(d.iban) }
-        riepilogoPagamenti(tutti)?.let { r -> item { Card { Text(r, Modifier.padding(16.dp), color = Palette.Ink, fontSize = 15.sp, lineHeight = 22.sp) } } }
         item {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Solo da pagare", Modifier.weight(1f), color = Palette.Ink, fontSize = 15.sp)

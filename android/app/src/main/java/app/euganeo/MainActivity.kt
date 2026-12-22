@@ -394,15 +394,6 @@ internal fun Notice(text: String, error: Boolean = false, action: (@Composable (
     }
 }
 
-/** "Nei prossimi tre mesi da pagare € 570,39 (2 voci)", o null se non c'è niente da sommare. */
-internal fun riepilogoPagamenti(pagamenti: List<Entry>): String? {
-    val (somma, voci, senza) = totaleTreMesi(pagamenti, java.time.LocalDate.now(TZ))
-    if (voci == 0 && senza == 0) return null
-    val euro = String.format(Locale.ITALY, "%,.2f", somma)
-    val base = if (voci == 0) "Nei prossimi tre mesi non c’è niente da pagare." else "Nei prossimi tre mesi da pagare € $euro (${if (voci == 1) "1 voce" else "$voci voci"})."
-    return if (senza > 0) "$base ${if (senza == 1) "Una voce senza scadenza non è inclusa." else "$senza voci senza scadenza non sono incluse."}" else base
-}
-
 @Composable
 private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Unit, onOpen: (Entry) -> Unit, onChanged: (Fatta) -> Unit) {
     val iban = dash?.iban
