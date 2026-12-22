@@ -17,4 +17,8 @@ internal class Prefs(context: Context) {
     var session: String?
         get() = secret.get()
         set(v) = secret.set(v)
+    /** Comunicazioni già aperte nell'app. */
+    var lette: Set<String>
+        get() = p.getStringSet("lette", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("lette", v).apply()
 }
