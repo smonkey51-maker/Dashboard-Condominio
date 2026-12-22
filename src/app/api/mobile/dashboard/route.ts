@@ -32,6 +32,8 @@ function base(item: SyncedItem) {
     summary: cleanSnippet(item.summary),
     date: item.occurred_at,
     location: item.location,
+    subject: item.title,
+    unread: Boolean(item.unread),
     sourceUrl: item.source_url,
     attachments: (item.attachments ?? []).map((a, index) => ({ index, filename: a.filename, mime: a.mime, size: a.size })),
   };
@@ -81,6 +83,8 @@ export async function GET() {
       ...base(p.item),
       title: p.title,
       amount: p.amount,
+      amountSource: p.amountSource,
+      amountAmbiguous: p.amountAmbiguous,
       due: day(p.due),
       status: p.status,
       statusLabel: paymentStatusLabels[p.status],

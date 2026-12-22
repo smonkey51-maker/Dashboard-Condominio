@@ -40,6 +40,13 @@ data class Entry(
     val section: String = "",
     val paid: Boolean = false,
     val dueManual: Boolean = false,
+    val subject: String? = null,
+    val unread: Boolean = false,
+    /** Categoria della comunicazione: payment, assembly, document, maintenance, update, event. */
+    val kind: String = "",
+    val year: Int = 0,
+    val amountSource: String? = null,
+    val amountAmbiguous: Boolean = false,
 )
 
 data class Next(val kind: String, val ref: String, val title: String, val amount: String?, val `when`: Instant?, val hasTime: Boolean, val location: String?, val progress: Int?)
@@ -88,6 +95,8 @@ private fun entries(arr: JSONArray, label: (JSONObject) -> String): List<Entry> 
             amount = o.str("amount"), due = parseInstant(o.str("due") ?: o.str("when")),
             hasTime = o.optBoolean("hasTime"), past = o.optBoolean("past"), whenKnown = o.optBoolean("whenKnown", true),
             section = o.optString("section"), paid = o.optBoolean("paid"), dueManual = o.optBoolean("dueManual"),
+            subject = o.str("subject"), unread = o.optBoolean("unread"), kind = o.optString("kind"), year = o.optInt("year"),
+            amountSource = o.str("amountSource"), amountAmbiguous = o.optBoolean("amountAmbiguous"),
         )
     }
 
