@@ -114,3 +114,8 @@ export function openAppCode(code: string | null | undefined, verifier: string): 
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   return findUser(match[1]) ?? null;
 }
+
+// Risposta 401 comune alle route API protette.
+export function unauthorized() {
+  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+}

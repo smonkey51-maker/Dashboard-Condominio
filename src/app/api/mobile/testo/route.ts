@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, unauthorized } from "@/lib/auth";
 import { loadState } from "@/lib/db";
 import { findCausale } from "@/lib/emailText";
 import { fetchEmailSections } from "@/lib/google";
@@ -9,7 +9,7 @@ export const maxDuration = 30;
 
 // Testo dell'email (e dei PDF allegati) a paragrafi. Letto da Gmail a ogni apertura, mai salvato.
 export async function GET(request: NextRequest) {
-  if (!(await getSessionUser())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await getSessionUser())) return unauthorized();
   const [source, ...rest] = (request.nextUrl.searchParams.get("ref") || "").split("~");
   const id = rest.join("~");
   const state = await loadState();

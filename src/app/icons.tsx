@@ -43,49 +43,11 @@ export function IconFile({ className }: IconProps) {
   );
 }
 
-export function IconLink({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M9.5 14.5 14.5 9.5" />
-      <path d="M11 7.5 12.7 5.8a3.3 3.3 0 0 1 4.7 4.7L15.7 12" />
-      <path d="M13 16.5 11.3 18.2a3.3 3.3 0 0 1-4.7-4.7L8.3 12" />
-    </svg>
-  );
-}
-
 export function IconBell({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden="true">
       <path d="M6.5 10a5.5 5.5 0 1 1 11 0c0 4 1.5 5.3 1.5 5.3H5S6.5 14 6.5 10Z" />
       <path d="M10.2 18.5a1.9 1.9 0 0 0 3.6 0" />
-    </svg>
-  );
-}
-
-export function IconPin({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M12 21s7-7.3 7-12.2A7 7 0 1 0 5 8.8C5 13.7 12 21 12 21Z" />
-      <circle cx="12" cy="8.8" r="2.4" />
-    </svg>
-  );
-}
-
-export function IconMore({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <circle cx="12" cy="6" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-export function IconSettings({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3.7v2.4M12 17.9v2.4M4.6 6.7l1.7 1.7M17.7 15.6l1.7 1.7M3.7 12h2.4M17.9 12h2.4M4.6 17.3l1.7-1.7M17.7 8.4l1.7-1.7" />
     </svg>
   );
 }

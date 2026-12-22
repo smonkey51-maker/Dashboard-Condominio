@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { isAuthenticated, unauthorized } from "@/lib/auth";
 import { loadState } from "@/lib/db";
 import { fetchAttachment } from "@/lib/google";
 
@@ -10,7 +10,7 @@ const MAX_BYTES = 4 * 1024 * 1024; // serverless responses are limited to ~4.5 M
 
 // Opens or downloads an attachment straight from Gmail; nothing is stored.
 export async function GET(request: NextRequest) {
-  if (!(await isAuthenticated())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isAuthenticated())) return unauthorized();
   const ref = request.nextUrl.searchParams.get("ref") || "";
   const index = Number(request.nextUrl.searchParams.get("i") || 0);
   const download = request.nextUrl.searchParams.get("dl") === "1";
