@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="pagamenti" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_pagamenti">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.euganeo.casa" android:targetClass="app.euganeo.MainActivity">
+            <extra android:name="sezione" android:value="Payments" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="assemblee" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_assemblee">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.euganeo.casa" android:targetClass="app.euganeo.MainActivity">
+            <extra android:name="sezione" android:value="Meetings" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="documenti" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_documenti">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.euganeo.casa" android:targetClass="app.euganeo.MainActivity">
+            <extra android:name="sezione" android:value="Docs" />
+        </intent>
+    </shortcut>
+</shortcuts>
