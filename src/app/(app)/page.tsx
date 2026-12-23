@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { IconBell, IconChevron, IconCoin, IconFile, IconUser, IconUsers } from "../icons";
 import SyncButton from "../SyncButton";
-import { CommunicationRow } from "../Rows";
+import { CommunicationRow, DocumentRow, MeetingRow } from "../Rows";
 import { communicationsOf, documentsOf, elapsedPct, itemRef, loadDashboard, longDate, meetingsOf, nextActionOf, syncLabel, timeOf, upcomingMeetings } from "@/lib/view";
 
 export default async function Home() {
@@ -77,6 +77,20 @@ export default async function Home() {
           <div className="block-head"><h2>Ultime comunicazioni</h2><Link href="/comunicazioni">Tutte →</Link></div>
           {comms.length ? <div className="rows card">{comms.slice(0, 3).map((c) => <CommunicationRow key={`${c.item.source}-${c.item.external_id}`} c={c} />)}</div> : <p className="empty">Nessuna comunicazione ricevuta.</p>}
         </section>
+
+        {upcoming.length > 0 && (
+          <section className="block">
+            <div className="block-head"><h2>Prossime assemblee</h2><Link href="/assemblee">Tutte →</Link></div>
+            <div className="rows card">{upcoming.slice(0, 2).map((m) => <MeetingRow key={`${m.item.source}-${m.item.external_id}`} m={m} />)}</div>
+          </section>
+        )}
+
+        {documents.length > 0 && (
+          <section className="block">
+            <div className="block-head"><h2>Ultimi documenti</h2><Link href="/documenti">Tutti →</Link></div>
+            <div className="rows card">{documents.slice(0, 3).map((d) => <DocumentRow key={`${d.item.source}-${d.item.external_id}`} d={d} />)}</div>
+          </section>
+        )}
       </div>
     </div>
   );
