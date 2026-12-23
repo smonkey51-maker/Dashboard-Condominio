@@ -1,5 +1,6 @@
 package app.euganeo
 
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -207,6 +208,10 @@ private enum class Tab(val bar: BarItem) {
     Comms(BarItem("Avvisi", R.drawable.ic_bell)),
 }
 
+/** Le tre voci della barra; Avvisi, Assemblee e Documenti stanno insieme in Bacheca. */
+private val VOCI_BARRA = listOf(Tab.Home.bar, Tab.Payments.bar, BarItem("Bacheca", R.drawable.ic_bell))
+private val BACHECA = listOf(Tab.Comms, Tab.Meetings, Tab.Docs)
+
 internal fun kindOf(label: String) = when (label) {
     "Pagamento" -> Kind.PaymentSend
     "Assemblea", "Evento" -> Kind.Meeting
@@ -233,6 +238,9 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf(Tab.Home) }
+    // La terza voce della barra riapre la parte della Bacheca vista per ultima.
+    var ultimaBacheca by remember { mutableStateOf(Tab.Comms) }
+    if (tab in BACHECA) ultimaBacheca = tab
     var detail by remember { mutableStateOf<Entry?>(null) }
     // Una comunicazione aperta nell'app non è più nuova, anche se l'email risulta ancora da leggere.
     val prefs = remember { Prefs(context) }
@@ -343,7 +351,11 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                         TextButton(onLogout, Modifier.heightIn(min = 48.dp)) { Text("Esci") }
                     }
                 }
-                else -> aperte.SaveableStateProvider(voce.name) { when (voce) {
+                else -> aperte.SaveableStateProvider(voce.name) { CompositionLocalProvider(
+                    LocalScelta provides if (voce in BACHECA) {
+                        { SceltaBacheca(BACHECA.map { it.bar.label }, BACHECA.indexOf(voce)) { tab = BACHECA[it] } }
+                    } else null,
+                ) { when (voce) {
                     Tab.Home -> Panoramica(
                         dash, comunicazioni(dash).filter { it.unread }, site, loading, error, onOpen = { detail = it },
                         onPagamenti = { tab = Tab.Payments }, onComunicazioni = { tab = Tab.Comms },
@@ -353,7 +365,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                     Tab.Meetings -> Assemblee(dash) { detail = it }
                     Tab.Docs -> Documenti(dash.documents) { detail = it }
                     Tab.Comms -> Comunicazioni(comunicazioni(dash)) { detail = it }
-                } }
+                } } }
             }
         } }
         }
@@ -373,7 +385,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                 }, Modifier.heightIn(min = 48.dp)) { Text("Annulla", color = Palette.Card, fontWeight = FontWeight.Bold) }
             }
         }
-        BottomBar(Tab.entries.map { it.bar }, tab.ordinal) { tab = Tab.entries[it] }
+        BottomBar(VOCI_BARRA, minOf(tab.ordinal, 2)) { tab = if (it < 2) Tab.entries[it] else ultimaBacheca }
         } }
     }
     Coriandoli(festa, listOf(Palette.Primary, Palette.Accent, Palette.Terracotta))
