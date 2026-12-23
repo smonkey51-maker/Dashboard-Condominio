@@ -275,17 +275,34 @@ a.row:hover .row-title { color: var(--m3-primary); text-decoration: underline; t
   .facts > div { grid-template-columns: 1fr; gap: 2px; }
   .connect { flex-direction: column; align-items: flex-start; }
   .filters input, .filters select { font-size: 16px; }
+  /* Barra a pillola come nell'app Turni: fluttua sopra i contenuti, la voce scelta si espande con l'etichetta
+     e la sua icona fa un piccolo rimbalzo. */
   .pill-nav {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); border-radius: 20px 20px 0 0;
-    background: color-mix(in srgb, var(--m3-surface-container-lowest) 96%, transparent); backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center; gap: 2px; position: fixed; z-index: 40;
+    left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    width: min(calc(100vw - 32px), 480px); padding: 6px; border-radius: 32px;
+    background: var(--m3-surface-container-high); box-shadow: 0 8px 24px rgba(var(--m3-shadow), 0.16), var(--elevation-1);
   }
-  .pill-nav a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; color: var(--m3-on-surface-variant); }
-  .pill-nav a.active { color: var(--m3-primary); font-weight: 600; }
+  .pill-nav a {
+    display: inline-flex; align-items: center; flex: 0 0 auto; height: 52px; padding: 10px 12px; border-radius: 999px;
+    color: var(--m3-on-surface-variant); transition: background-color .2s ease, color .2s ease;
+  }
+  .pill-nav a:active { transform: scale(.94); }
+  .pill-nav a.active { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+  .pill-nav .nav-icon { display: block; flex: none; width: 24px; height: 24px; }
+  .pill-nav a.active .nav-icon { animation: pill-rimbalzo .45s cubic-bezier(.34, 1.56, .64, 1); }
   .pill-nav a.active .nav-icon:not([fill="currentColor"]) { stroke-width: 2.3; }
-  .pill-nav a.active::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 0; height: 3px; border-radius: 3px; background: var(--m3-primary); }
-  .pill-nav .nav-icon { display: block; width: 24px; height: 24px; }
-  .pill-nav .nav-label { font-size: 11px; line-height: 1.1; }
+  .pill-nav .nav-label {
+    display: block; max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 13px; font-weight: 600; line-height: 1;
+    transition: max-width .45s cubic-bezier(.34, 1.3, .64, 1), margin-left .45s cubic-bezier(.34, 1.3, .64, 1), opacity .2s linear;
+  }
+  .pill-nav a.active .nav-label { max-width: 120px; margin-left: 8px; opacity: 1; }
+  @keyframes pill-rimbalzo { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    .pill-nav a.active .nav-icon { animation: none; }
+    .pill-nav a, .pill-nav .nav-label { transition: none; }
+  }
   .login-card { padding: 30px; }
 }
 @media (max-width: 600px) {
