@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 // Ogni sezione sta in una schermata sola.
 
 /** Un blocco dell'elenco; un titolo non resta mai da solo in fondo. */
-class Pezzo(val titolo: Boolean = false, val contenuto: @Composable () -> Unit)
+class Pezzo(val titolo: Boolean = false, val stacco: Dp = 10.dp, val contenuto: @Composable () -> Unit)
 
 /** Alto quanto lo schermo: lo scorrimento non muove niente, serve solo a "trascina per aggiornare". */
 @Composable
@@ -39,9 +39,11 @@ fun VediTutto(testo: String, onClick: () -> Unit) {
 
 /** Mette in colonna solo i pezzi che stanno per intero; se ne restano fuori, in fondo compare `altro`. */
 @Composable
-fun QuantoBasta(pezzi: List<Pezzo>, modifier: Modifier = Modifier, spazio: Dp = 10.dp, altro: @Composable () -> Unit) {
+fun QuantoBasta(pezzi: List<Pezzo>, modifier: Modifier = Modifier, altro: @Composable () -> Unit) {
     SubcomposeLayout(modifier) { vincoli ->
-        val distanza = spazio.roundToPx()
+        val distanza = 8.dp.roundToPx()
+        // Lo stacco è sopra il pezzo, tranne per il primo.
+        val stacchi = pezzi.mapIndexed { i, p -> if (i == 0) 0 else p.stacco.roundToPx() }
         val largo = Constraints(minWidth = vincoli.maxWidth, maxWidth = vincoli.maxWidth)
         fun misura(id: Any, contenuto: @Composable () -> Unit) = subcompose(id) { Column { contenuto() } }.first().measure(largo)
         val tasto = misura("prova", altro).height
@@ -50,17 +52,17 @@ fun QuantoBasta(pezzi: List<Pezzo>, modifier: Modifier = Modifier, spazio: Dp = 
         for ((i, pezzo) in pezzi.withIndex()) {
             val m = misura(i, pezzo.contenuto)
             val riserva = if (i == pezzi.lastIndex) 0 else tasto + distanza
-            if (y + m.height + riserva > vincoli.maxHeight) break
+            if (y + stacchi[i] + m.height + riserva > vincoli.maxHeight) break
             messi += m
-            y += m.height + distanza
+            y += stacchi[i] + m.height
         }
         var visti = messi.size
         if (visti < pezzi.size) while (visti > 0 && pezzi[visti - 1].titolo) visti--
         val fine = if (visti < pezzi.size) misura("altro", altro) else null
         layout(vincoli.maxWidth, vincoli.maxHeight) {
             var alto = 0
-            messi.take(visti).forEach { it.place(0, alto); alto += it.height + distanza }
-            fine?.place(0, alto)
+            messi.take(visti).forEachIndexed { i, m -> alto += stacchi[i]; m.place(0, alto); alto += m.height }
+            fine?.place(0, alto + distanza)
         }
     }
 }

@@ -1,5 +1,11 @@
 package app.euganeo
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.compositionLocalOf
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
@@ -73,7 +79,7 @@ enum class Kind(@DrawableRes val icon: Int, val attention: Boolean = false) {
 fun IconTile(kind: Kind, size: Dp = 40.dp) {
     val bg = if (kind.attention) Palette.TerracottaContainer else Palette.SageContainer
     val fg = if (kind.attention) Palette.Terracotta else Palette.Primary
-    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(16.dp)).background(bg), contentAlignment = Alignment.Center) {
         Ico(kind.icon, fg, 20.dp)
     }
 }
@@ -97,8 +103,29 @@ fun Chip(text: String) {
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Palette.Card),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.Card),
     ) { content() }
+}
+
+/** Dove sta una voce nel suo gruppo: angoli larghi fuori, stretti fra una voce e l'altra. */
+class Gruppo(val primo: Boolean = true, val ultimo: Boolean = true) {
+    val forma: RoundedCornerShape
+        get() {
+            val alto = if (primo) 24.dp else 6.dp
+            val basso = if (ultimo) 24.dp else 6.dp
+            return RoundedCornerShape(alto, alto, basso, basso)
+        }
+}
+
+val LocalGruppo = compositionLocalOf { Gruppo() }
+
+/** Premendo, la scheda si stringe un poco e torna con una molla. */
+@Composable
+fun Modifier.premibile(onClick: () -> Unit): Modifier {
+    val tocco = remember { MutableInteractionSource() }
+    val premuto by tocco.collectIsPressedAsState()
+    val scala by animateFloatAsState(if (premuto) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "premuto")
+    return graphicsLayer { scaleX = scala; scaleY = scala }.clickable(tocco, LocalIndication.current, onClick = onClick)
 }
 
 /** Una riga con icona, titolo, dettagli e freccia, come nell'elenco del sito. */
@@ -108,8 +135,8 @@ fun ListRow(
     chip: String? = null, side: String? = null, muted: Boolean = false, unread: Boolean = false,
 ) {
     Row(
-        modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Palette.Card)
-            .heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().premibile(onClick).clip(LocalGruppo.current.forma).background(Palette.Card)
+            .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         IconTile(kind)
@@ -191,8 +218,8 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     val pillola = Palette.SageContainer
     Box(Modifier.fillMaxWidth().background(Palette.Background).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().shadow(8.dp, CircleShape).clip(CircleShape).background(Palette.Card)
-                .border(1.dp, Palette.Rule, CircleShape).padding(6.dp)
+            Modifier.fillMaxWidth().shadow(6.dp, CircleShape).clip(CircleShape).background(Palette.Card.copy(alpha = 0.92f))
+                .border(1.dp, Palette.Card, CircleShape).padding(6.dp)
                 .drawBehind {
                     val larghezza = size.width / items.size
                     drawRoundRect(pillola, Offset(posizione.value * larghezza, 0f), Size(larghezza, size.height), CornerRadius(size.height / 2f))

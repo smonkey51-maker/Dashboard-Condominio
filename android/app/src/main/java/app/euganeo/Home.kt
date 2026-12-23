@@ -98,7 +98,7 @@ internal fun Panoramica(
 @Composable
 private fun Riquadro(onClick: () -> Unit, quieto: Boolean = false, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().shadow(1.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (quieto) Palette.SageContainer else Palette.Card).clickable(onClick = onClick).padding(22.dp),
+        Modifier.fillMaxWidth().premibile(onClick).clip(RoundedCornerShape(32.dp)).background(if (quieto) Palette.SageContainer else Palette.Card).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -125,7 +125,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
             Text("Da pagare", fontSize = 15.sp, color = Palette.Muted)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(euro(p.totale), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, color = Palette.Primary, maxLines = 1, style = Tabellari)
+                    Text(euro(p.totale), fontSize = 46.sp, lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, style = Tabellari)
                     Text(
                         (prima.due?.let { "entro il ${day(it)}" } ?: "scadenza da verificare") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
                         fontSize = 15.sp, color = Palette.Ink,
@@ -136,6 +136,15 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
                     AnelloScadenza(percorso, giorni, if (giorni <= 2) Palette.Terracotta else Palette.Accent, Palette.ChipNeutral, Palette.Ink, Modifier.padding(start = 12.dp))
                 }
             }
+        }
+        // Per pagare serve l'IBAN: si copia da qui, senza cambiare sezione.
+        if (prima != null && d.iban.isNotBlank()) {
+            val context = LocalContext.current
+            androidx.compose.material3.Button({
+                (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("IBAN", d.iban.replace(" ", "")))
+                toast(context, "IBAN completo copiato")
+            }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 56.dp), shape = CircleShape) { Text("Copia IBAN per pagare", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
         if (p.superate > 0) Text(
             if (p.superate == 1) "1 scadenza passata da controllare" else "${p.superate} scadenze passate da controllare",
@@ -155,8 +164,14 @@ private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: ()
             Ico(R.drawable.ic_chevron, Palette.Sage, 20.dp)
         }
         QuantoBasta(
-            nuove.map { e -> Pezzo { ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) } },
-            Modifier.weight(1f).fillMaxWidth(), spazio = 8.dp,
+            nuove.mapIndexed { i, e ->
+                Pezzo(stacco = 2.dp) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalGruppo provides Gruppo(i == 0, i == nuove.lastIndex)) {
+                        ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
+                    }
+                }
+            },
+            Modifier.weight(1f).fillMaxWidth(),
         ) { VediTutto("Vedi tutte", onTutte) }
     }
 }

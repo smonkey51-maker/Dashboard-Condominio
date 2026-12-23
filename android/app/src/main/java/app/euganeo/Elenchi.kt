@@ -1,5 +1,7 @@
 package app.euganeo
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -65,17 +67,17 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
     BackHandler(tutto) { tutto = false }
     val intestazione: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(titolo, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
+            Text(titolo, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
         }
     }
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
-        if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.Top) {
             item { TextButton({ tutto = false }, Modifier.heightIn(min = 48.dp)) { Text("← Indietro", fontWeight = FontWeight.SemiBold) } }
             item { intestazione() }
-            item { testa() }
-            items(pezzi.size) { pezzi[it].contenuto() }
+            item { Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { testa() } }
+            items(pezzi.size) { Column(Modifier.padding(top = if (it == 0) 0.dp else pezzi[it].stacco)) { pezzi[it].contenuto() } }
         } else UnaSchermata {
             Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 intestazione()
@@ -98,13 +100,15 @@ private fun Modifier.sfumaCima(): Modifier = this
 /** Titolo ed eventuale nota di un gruppo, poi una riga per voce; senza voci mostra `vuoto`, se c'è. */
 private fun sezione(titolo: String?, voci: List<Entry>, vuoto: String? = null, nota: String? = null, riga: @Composable (Entry) -> Unit): List<Pezzo> {
     if (voci.isEmpty() && vuoto == null) return emptyList()
-    val testa = if (titolo == null && nota == null) emptyList() else listOf(Pezzo(titolo = true) {
+    val testa = if (titolo == null && nota == null) emptyList() else listOf(Pezzo(titolo = true, stacco = 16.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (titolo != null) Text(titolo, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
             if (nota != null) Text(nota, fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Muted)
         }
     })
-    val righe = if (voci.isEmpty()) listOf(Pezzo { Text(vuoto!!, color = Palette.Muted) }) else voci.map { e -> Pezzo { riga(e) } }
+    val righe = if (voci.isEmpty()) listOf(Pezzo { Text(vuoto!!, color = Palette.Muted) }) else voci.mapIndexed { i, e ->
+        Pezzo(stacco = if (i == 0) 8.dp else 2.dp) { CompositionLocalProvider(LocalGruppo provides Gruppo(i == 0, i == voci.lastIndex)) { riga(e) } }
+    }
     return testa + righe
 }
 
@@ -134,7 +138,7 @@ private fun Modifier.sfumaLati(): Modifier = this
 @Composable
 private fun Cerca(testo: String, suggerimento: String, onCambia: (String) -> Unit) {
     OutlinedTextField(
-        testo, onCambia, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
+        testo, onCambia, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
         placeholder = { Text(suggerimento, color = Palette.Muted) },
         leadingIcon = { Ico(R.drawable.ic_search, Palette.Primary, 20.dp) },
         trailingIcon = if (testo.isEmpty()) null else {
@@ -177,7 +181,7 @@ private fun Bonifico(iban: String) {
                 FilledTonalButton({
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
                     toast(context, "IBAN completo copiato")
-                }, Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Text("Copia", fontWeight = FontWeight.SemiBold) }
+                }, Modifier.heightIn(min = 48.dp), shape = CircleShape) { Text("Copia", fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -192,21 +196,21 @@ private fun Rata(e: Entry, onClick: () -> Unit) {
         e.section == "arrivo" && daPagare(e) -> Triple("Da pagare", Color(0xFFFCE8E6), Color(0xFFC5221F))
         else -> Triple(e.label, Palette.ChipNeutral, Palette.Ink)
     }
-    Card(Modifier.clickable(onClick = onClick)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(e.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                e.due?.let { Text("Scadenza: ${short(it)}", fontSize = 13.5.sp, color = Palette.Muted) }
+    Row(
+        Modifier.fillMaxWidth().premibile(onClick).clip(LocalGruppo.current.forma).background(Palette.Card).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(e.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (stato.isNotBlank()) Text(
                     stato, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tinta, maxLines = 1,
-                    modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).background(fondo).padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.clip(CircleShape).background(fondo).padding(horizontal = 10.dp, vertical = 3.dp),
                 )
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                e.amount?.let { Text(it, style = Tabellari, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Palette.Ink, maxLines = 1) }
-                Ico(R.drawable.ic_chevron, Palette.Muted, 20.dp)
+                e.due?.let { Text(short(it), fontSize = 13.sp, color = Palette.Muted, maxLines = 1) }
             }
         }
+        e.amount?.let { Text(it, style = Tabellari, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Ink, maxLines = 1) }
     }
 }
 
@@ -272,7 +276,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
 private fun Pillolina(scelto: Boolean, testo: String, onClick: () -> Unit) {
     FilterChip(
         scelto, onClick, { Text(testo, fontWeight = if (scelto) FontWeight.SemiBold else FontWeight.Normal) },
-        shape = RoundedCornerShape(10.dp), border = null,
+        shape = if (scelto) CircleShape else RoundedCornerShape(12.dp), border = null,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Palette.Card, labelColor = Palette.Ink, selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card,
         ),
