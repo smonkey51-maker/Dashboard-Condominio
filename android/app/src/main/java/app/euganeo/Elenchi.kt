@@ -1,5 +1,11 @@
 package app.euganeo
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.CompositionLocalProvider
 import android.content.ClipData
@@ -57,6 +63,26 @@ import androidx.compose.ui.unit.sp
 
 // Le quattro schede, con le stesse sezioni e gli stessi filtri delle pagine del sito.
 
+/** Il selettore che prende il posto del titolo nelle sezioni raggruppate. */
+val LocalScelta = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** Tasti uniti: quello scelto è pieno e tondo, gli altri più squadrati. */
+@Composable
+fun SceltaBacheca(voci: List<String>, scelta: Int, onScegli: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        voci.forEachIndexed { i, voce ->
+            val qui = i == scelta
+            val inizio = if (i == 0 || qui) 26.dp else 8.dp
+            val fine = if (i == voci.lastIndex || qui) 26.dp else 8.dp
+            Box(
+                Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(inizio, fine, fine, inizio))
+                    .background(if (qui) Palette.Primary else Palette.Card).selectable(qui, role = Role.Tab) { onScegli(i) },
+                contentAlignment = Alignment.Center,
+            ) { Text(voce, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (qui) Palette.Card else Palette.Ink, maxLines = 1) }
+        }
+    }
+}
+
 /**
  * Una sezione in una schermata sola: titolo, comandi e le voci che ci stanno. Le altre si aprono con
  * "Vedi tutto", in una pagina che scorre.
@@ -65,9 +91,11 @@ import androidx.compose.ui.unit.sp
 private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, testa: @Composable () -> Unit = {}) {
     var tutto by rememberSaveable { mutableStateOf(false) }
     BackHandler(tutto) { tutto = false }
+    val scelta = LocalScelta.current
     val intestazione: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(titolo, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            // In Bacheca i tasti fanno da titolo.
+            if (scelta != null) scelta() else Text(titolo, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
         }
     }
