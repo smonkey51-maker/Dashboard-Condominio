@@ -1,5 +1,7 @@
 package app.euganeo
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -198,7 +200,7 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: 
                     Text(syncText, fontSize = 13.sp, color = Color(0xFFE7F5F3))
                 }
             }
-            Box(Modifier.size(48.dp).clickable(onClickLabel = "Profilo e impostazioni", role = Role.Button, onClick = onProfilo), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onProfilo).semantics { contentDescription = "Profilo e impostazioni" }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(32.dp).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
                     Ico(R.drawable.ic_user, Color.White, 22.dp)
                 }
