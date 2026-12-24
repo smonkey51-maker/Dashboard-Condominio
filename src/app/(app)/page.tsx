@@ -56,6 +56,7 @@ export default async function Home() {
                 <span style={{ width: `${progress}%` }} />
               </span>
             )}
+            {progress !== null && <span className="priority-note" aria-hidden="true">Tempo trascorso dall’email alla scadenza</span>}
           </Link>
         ) : (
           <div className="priority calm">
