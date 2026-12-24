@@ -1,5 +1,6 @@
 package app.euganeo
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -459,67 +460,54 @@ private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Uni
 
     Column(Modifier.fillMaxSize().background(Palette.Background)) {
         StatusStrip()
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyColumn(Modifier.weight(1f).sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
-                Row(Modifier.heightIn(min = 44.dp).clickable(onClick = onBack), verticalAlignment = Alignment.CenterVertically) {
-                    Ico(R.drawable.ic_back, Palette.Primary, 20.dp)
-                    Text("Indietro", color = Palette.Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TastoIndietro(onBack)
+                    Text(e.title, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, modifier = Modifier.weight(1f))
                 }
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-                    IconTile(if (e.amount != null || e.section.isNotEmpty()) Kind.Payment else kindOf(e.label), 44.dp)
-                    Text(e.title, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = Palette.Primary, modifier = Modifier.weight(1f))
+            val lette = sezioni
+            // Prima il messaggio, che è quello che si vuole leggere, poi i dati della scheda.
+            if (lette == null) e.summary?.let { s -> item { Card { Text(s, Modifier.padding(20.dp), color = Palette.Ink, fontSize = 16.sp, lineHeight = 24.sp) } } }
+            else items(lette) { sez ->
+                Card {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(sez.titolo, color = Palette.Primary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        sez.paragrafi.forEach { p -> Text(p, color = Palette.Ink, fontSize = 16.sp, lineHeight = 24.sp) }
+                    }
                 }
+            }
+            fun copia(cosa: String, testo: String) {
+                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(cosa, testo))
+                toast(context, if (cosa == "IBAN") "IBAN copiato" else "Causale copiata")
+            }
+            val azioni = buildList<Pair<String, () -> Unit>> {
+                if (e.amount != null) {
+                    iban?.let { add("Copia l’IBAN" to { copia("IBAN", it) }) }
+                    causale?.let { add("Copia la causale" to { copia("Causale", it) }) }
+                }
+                if (e.section.isNotEmpty()) add((if (e.due == null) "Imposta la scadenza" else "Cambia la scadenza") to { scegliData() })
+                if (e.dueManual) add("Usa la data dell’email" to { salva(clearDue = true) })
+                if (e.due != null && (e.section.isNotEmpty() || e.whenKnown) && e.label != "Pagamento confermato" && !e.paid) add("Aggiungi al calendario" to { aggiungiAlCalendario(context, e) })
+                e.sourceUrl?.let { url -> add("Apri l’originale" to { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } ; Unit }) }
             }
             item { Scheda(e, dash) }
-            val lette = sezioni
-            if (lette == null) {
-                e.summary?.let { s -> item { Card { Text(s, Modifier.padding(16.dp), color = Palette.Muted, fontSize = 15.sp, lineHeight = 22.sp) } } }
-            } else lette.forEach { sez ->
-                item { Text(sez.titolo, color = Palette.Primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
-                items(sez.paragrafi) { p -> Card { Text(p, Modifier.padding(16.dp), color = Palette.Ink, fontSize = 15.sp, lineHeight = 22.sp) } }
-            }
-            if (e.amount != null && iban != null) item {
-                OutlinedButton({
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban))
-                    toast(context, "IBAN copiato")
-                }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copia l’IBAN del condominio") }
-            }
-            if (e.amount != null) causale?.let { c ->
-                item {
-                    OutlinedButton({
-                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Causale", c))
-                        toast(context, "Causale copiata")
-                    }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copia la causale") }
-                }
-            }
-            if (e.section.isNotEmpty()) item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ salva(paid = !e.paid) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (e.paid) "Non è pagato" else "Segna come pagato") }
-                    OutlinedButton({ scegliData() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) { Text(if (e.due == null) "Imposta la scadenza" else "Cambia la scadenza") }
-                    if (e.dueManual) TextButton({ salva(clearDue = true) }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Usa la data letta dall’email") }
-                }
-            }
-            if (e.due != null && (e.section.isNotEmpty() || e.whenKnown) && e.label != "Pagamento confermato" && !e.paid) item {
-                OutlinedButton({ aggiungiAlCalendario(context, e) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Aggiungi al calendario") }
-            }
             if (e.attachments.isNotEmpty()) {
-                item { Text("Allegati", color = Palette.Primary, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                items(e.attachments) { a -> Allegato(a, busy) { open(a) } }
+                item { Text("Allegati", color = Palette.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                item { Gruppetto(e.attachments.size) { i -> val a = e.attachments[i]; Allegato(a, busy) { open(a) } } }
             }
+            if (azioni.isNotEmpty()) item { Azioni(azioni, !busy) }
             if (collegate.isNotEmpty()) {
-                item { Text("Collegati", color = Palette.Primary, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                item { RowsCard { collegate.forEachIndexed { i, c ->
-                    ListRow(kindOf(c.label), c.title, short(c.date), { onOpen(c) })
-                } } }
-            }
-            e.sourceUrl?.let { url ->
-                item {
-                    TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.heightIn(min = 48.dp)) { Text("Apri l’originale") }
-                }
+                item { Text("Collegati", color = Palette.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                item { Gruppetto(collegate.size) { i -> val c = collegate[i]; ListRow(kindOf(c.label), c.title, short(c.date), { onOpen(c) }) } }
             }
         }
+        // L'azione principale resta sempre a portata di dito.
+        if (e.section.isNotEmpty()) Button(
+            { salva(paid = !e.paid) }, Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp), enabled = !busy,
+        ) { Text(if (e.paid) "Non è pagato" else "Segna come pagato", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        else Spacer(Modifier.navigationBarsPadding())
     }
 }
 

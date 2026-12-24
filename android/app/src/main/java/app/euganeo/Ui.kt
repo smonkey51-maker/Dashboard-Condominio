@@ -160,20 +160,6 @@ fun ListRow(
     }
 }
 
-/** Cifre tutte della stessa larghezza, così gli importi si incolonnano. */
-val Tabellari @Composable get() = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-
-@Composable
-fun RowsCard(content: @Composable () -> Unit) {
-    // Niente riquadro attorno agli elenchi: ogni riga è la sua scheda, staccata di poco dalle altre.
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-}
-
-@Composable
-fun RowDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Rule))
-}
-
 /** Intestazione verde con la foto del palazzo, come nella Panoramica del sito. */
 @Composable
 fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: () -> Unit) {
@@ -241,7 +227,7 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Ico(if (attiva && voce.activeIcon != null) voce.activeIcon else voce.icon, tinta, 22.dp)
-                    Text(voce.label, Modifier.padding(top = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text(voce.label, Modifier.padding(top = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

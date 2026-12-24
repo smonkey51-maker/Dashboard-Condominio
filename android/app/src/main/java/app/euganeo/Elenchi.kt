@@ -102,8 +102,12 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
         if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.Top) {
-            item { TextButton({ tutto = false }, Modifier.heightIn(min = 48.dp)) { Text("← Indietro", fontWeight = FontWeight.SemiBold) } }
-            item { intestazione() }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    TastoIndietro { tutto = false }
+                    Box(Modifier.weight(1f)) { intestazione() }
+                }
+            }
             item { Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { testa() } }
             items(pezzi.size) { Column(Modifier.padding(top = if (it == 0) 0.dp else pezzi[it].stacco)) { pezzi[it].contenuto() } }
         } else UnaSchermata {
@@ -117,7 +121,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
 }
 
 /** Le righe che scorrono in alto svaniscono, invece di restare tagliate a metà. */
-private fun Modifier.sfumaCima(): Modifier = this
+internal fun Modifier.sfumaCima(): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()

@@ -1,5 +1,22 @@
 package app.euganeo
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -9,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -59,27 +75,49 @@ fun Scheda(e: Entry, d: Dashboard?) {
         e.sender?.let { add("Mittente" to it) }
         if (e.attachments.isNotEmpty()) add("Allegati" to "${e.attachments.size}")
     }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card {
-            Column {
-                righe.forEachIndexed { i, (nome, valore) ->
-                    if (i > 0) RowDivider()
-                    Fatto(nome, valore)
-                }
-                e.location?.let { luogo ->
-                    RowDivider()
-                    Fatto("Luogo", luogo) {
-                        val mappa = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode(luogo)}")
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, mappa)) }.onFailure { toast(context, "Nessuna app per le mappe") }
-                    }
-                }
+    val luogo = e.location
+    val oggetto = e.subject?.takeIf { it.isNotBlank() && it != e.title }
+    val quante = righe.size + (if (luogo != null) 1 else 0) + (if (oggetto != null) 1 else 0)
+    Gruppetto(quante) { i ->
+        when {
+            i < righe.size -> Fatto(righe[i].first, righe[i].second)
+            i == righe.size && luogo != null -> Fatto("Luogo", luogo) {
+                val mappa = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode(luogo)}")
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, mappa)) }.onFailure { toast(context, "Nessuna app per le mappe") }
             }
+            else -> Fatto("Oggetto originale", oggetto.orEmpty())
         }
-        e.subject?.takeIf { it.isNotBlank() && it != e.title }?.let {
-            Card {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Oggetto originale", fontSize = 13.sp, color = Palette.Muted)
-                    Text(it, fontSize = 15.sp, lineHeight = 22.sp, color = Palette.Ink)
+    }
+}
+
+/** Voci in gruppo: angoli larghi fuori, stretti dentro e due punti di stacco. */
+@Composable
+fun Gruppetto(quante: Int, voce: @Composable (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(quante) { i -> CompositionLocalProvider(LocalGruppo provides Gruppo(i == 0, i == quante - 1)) { voce(i) } }
+    }
+}
+
+/** Il tasto tondo per tornare indietro. */
+@Composable
+fun TastoIndietro(onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(Palette.Card).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Indietro" },
+        contentAlignment = Alignment.Center,
+    ) { Ico(R.drawable.ic_back, Palette.Primary, 22.dp) }
+}
+
+/** Azioni secondarie a due a due, tutte alte uguali. */
+@Composable
+fun Azioni(azioni: List<Pair<String, () -> Unit>>, attive: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        azioni.chunked(2).forEach { coppia ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                coppia.forEach { (nome, fai) ->
+                    FilledTonalButton(
+                        fai, Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp), enabled = attive, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Palette.Card, contentColor = Palette.Primary),
+                    ) { Text(nome, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, maxLines = 2) }
                 }
             }
         }
@@ -89,7 +127,7 @@ fun Scheda(e: Entry, d: Dashboard?) {
 @Composable
 private fun Fatto(nome: String, valore: String, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clip(LocalGruppo.current.forma).background(Palette.Card).let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 18.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(nome, Modifier.weight(0.4f), fontSize = 13.5.sp, color = Palette.Muted)
@@ -99,13 +137,16 @@ private fun Fatto(nome: String, valore: String, onClick: (() -> Unit)? = null) {
 
 @Composable
 fun Allegato(a: Attachment, occupato: Boolean, onApri: () -> Unit) {
-    Card {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(a.filename, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink)
-                if (a.size > 0) Text(peso(a.size), fontSize = 13.sp, color = Palette.Muted)
-            }
-            Button(onApri, Modifier.heightIn(min = 44.dp), enabled = !occupato) { Text(if (occupato) "Scarico…" else "Apri") }
+    Row(
+        Modifier.fillMaxWidth().clip(LocalGruppo.current.forma).background(Palette.Card).clickable(enabled = !occupato, role = Role.Button, onClick = onApri)
+            .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        IconTile(kindOf("Documento"))
+        Column(Modifier.weight(1f)) {
+            Text(a.filename, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (a.size > 0) Text(peso(a.size), fontSize = 13.sp, color = Palette.Muted)
         }
+        Text(if (occupato) "Scarico…" else "Apri", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary)
     }
 }
