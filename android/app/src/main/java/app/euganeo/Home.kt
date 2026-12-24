@@ -1,7 +1,8 @@
 package app.euganeo
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,10 +69,15 @@ internal fun Panoramica(
     if (profilo) Profilo(d, site, loading, onSync, onLogout) { profilo = false }
     UnaSchermata {
     Column(Modifier.fillMaxSize().background(Palette.Background)) {
-    HomeBand(if (loading) "Aggiorno…" else "Ultimo aggiornamento: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync) { profilo = true }
+    HomeBand(if (loading) "Aggiorno…" else "Aggiornato: ${syncLabel(d.syncedAt)}", problem = !d.syncOk, onSync = onSync) { profilo = true }
     // Il foglio chiaro sale sopra la foto, come sul sito.
     Column(
-        Modifier.weight(1f).fillMaxWidth().offset(y = (-28).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Palette.Background)
+        Modifier.weight(1f).fillMaxWidth().layout { misurabile, v ->
+            // Sale di 28 punti e si allunga di altrettanto, così in fondo non resta un vuoto.
+            val su = 28.dp.roundToPx()
+            val p = misurabile.measure(v.copy(minHeight = v.minHeight + su, maxHeight = v.maxHeight + su))
+            layout(p.width, p.height - su) { p.place(0, -su) }
+        }.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Palette.Background)
             .padding(start = 20.dp, end = 20.dp, top = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -125,10 +131,10 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
             Text("Da pagare", fontSize = 15.sp, color = Palette.Muted)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(euro(p.totale), fontSize = 46.sp, lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, style = Tabellari)
+                    Text(euro(p.totale), lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, style = Tabellari, autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 46.sp, stepSize = 1.sp))
                     Text(
                         (prima.due?.let { "entro il ${day(it)}" } ?: "scadenza da verificare") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
-                        fontSize = 15.sp, color = Palette.Ink,
+                        color = Palette.Ink, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
                     )
                 }
                 if (giorni != null) {
@@ -171,7 +177,7 @@ private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: ()
                     }
                 }
             },
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.weight(1f).fillMaxWidth(), sempre = false,
         ) { VediTutto("Vedi tutte", onTutte) }
     }
 }

@@ -1,5 +1,6 @@
 package app.euganeo
 
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
@@ -78,7 +79,12 @@ fun SceltaBacheca(voci: List<String>, scelta: Int, onScegli: (Int) -> Unit) {
                 Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(inizio, fine, fine, inizio))
                     .background(if (qui) Palette.Primary else Palette.Card).selectable(qui, role = Role.Tab) { onScegli(i) },
                 contentAlignment = Alignment.Center,
-            ) { Text(voce, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (qui) Palette.Card else Palette.Ink, maxLines = 1) }
+            ) {
+                Text(
+                    voce, Modifier.padding(horizontal = 6.dp), fontWeight = FontWeight.Bold, color = if (qui) Palette.Card else Palette.Ink, maxLines = 1, softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
+                )
+            }
         }
     }
 }
@@ -101,7 +107,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
     }
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
-        if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.Top) {
+        if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.Top) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     TastoIndietro { tutto = false }
@@ -184,8 +190,8 @@ private fun Cerca(testo: String, suggerimento: String, onCambia: (String) -> Uni
 }
 
 private fun nascondi(iban: String): String {
-    val parti = iban.replace(" ", "").chunked(4)
-    return parti.mapIndexed { i, p -> if (i == 0 || i == parti.lastIndex) p else "••••" }.joinToString(" ")
+    val tutto = iban.replace(" ", "")
+    return if (tutto.length < 9) tutto else "${tutto.take(4)} •••• •••• ${tutto.takeLast(4)}"
 }
 
 /** Come sul sito: l'IBAN per intero si vede solo se lo si chiede. */
@@ -208,7 +214,8 @@ private fun Bonifico(iban: String) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (mostrato) iban.replace(" ", "").chunked(4).joinToString(" ") else nascondi(iban),
-                    Modifier.weight(1f), style = Tabellari, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
+                    Modifier.weight(1f), style = Tabellari, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,
+                    maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 16.sp, stepSize = 0.5.sp),
                 )
                 FilledTonalButton({
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IBAN", iban.replace(" ", "")))
@@ -253,7 +260,7 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
     val sottotitolo = if (tutti.isEmpty()) "Nessuna scadenza rilevata" else listOf(
         tutti.count { it.section == "arrivo" } to "in arrivo", tutti.count { it.section == "superata" } to "da controllare",
         tutti.count { it.section == "storico" } to "nello storico",
-    ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" } + " · letti dalle email"
+    ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" }
     val visibili = if (solo) tutti.filter(::daPagare) else tutti
     val riga: @Composable (Entry) -> Unit = { e -> Rata(e) { onOpen(e) } }
     val pezzi = sezione("In arrivo", visibili.filter { it.section == "arrivo" }, "Nessuna scadenza in arrivo.", riga = riga) +

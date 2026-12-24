@@ -37,9 +37,12 @@ fun VediTutto(testo: String, onClick: () -> Unit) {
     TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("$testo  →", fontWeight = FontWeight.SemiBold) }
 }
 
-/** Mette in colonna solo i pezzi che stanno per intero; se ne restano fuori, in fondo compare `altro`. */
+/**
+ * Mette in colonna solo i pezzi che stanno per intero; se ne restano fuori, in fondo compare `altro`.
+ * Con `sempre` falso, `altro` si toglie quando non c'è posto nemmeno per lui.
+ */
 @Composable
-fun QuantoBasta(pezzi: List<Pezzo>, modifier: Modifier = Modifier, altro: @Composable () -> Unit) {
+fun QuantoBasta(pezzi: List<Pezzo>, modifier: Modifier = Modifier, sempre: Boolean = true, altro: @Composable () -> Unit) {
     SubcomposeLayout(modifier) { vincoli ->
         val distanza = 8.dp.roundToPx()
         // Lo stacco è sopra il pezzo, tranne per il primo.
@@ -62,7 +65,7 @@ fun QuantoBasta(pezzi: List<Pezzo>, modifier: Modifier = Modifier, altro: @Compo
         layout(vincoli.maxWidth, vincoli.maxHeight) {
             var alto = 0
             messi.take(visti).forEachIndexed { i, m -> alto += stacchi[i]; m.place(0, alto); alto += m.height }
-            fine?.place(0, alto + distanza)
+            if (sempre || alto + distanza + tasto <= vincoli.maxHeight) fine?.place(0, alto + distanza)
         }
     }
 }
