@@ -262,4 +262,5 @@ export function maskIban(iban: string) {
   const parts = formatIban(iban).split(" ");
   return parts.map((p, i) => (i === 0 || i === parts.length - 1 ? p : "••••")).join(" ");
 }
-export const CONDOMINIO_IBAN = "IT10S0306912139100000010025";
+// Fuori dal codice: si imposta nelle variabili di Vercel. Vuoto = riquadro del bonifico nascosto.
+export const CONDOMINIO_IBAN = process.env.CONDOMINIO_IBAN ?? "";

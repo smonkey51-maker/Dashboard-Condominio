@@ -20,6 +20,7 @@ Importa questo repository in Vercel, crea un **Blob Store privato** collegato al
 
 ```text
 APP_URL=https://IL-TUO-PROGETTO.vercel.app
+CONDOMINIO_IBAN=IBAN-per-i-bonifici
 GOOGLE_LOGIN_EMAIL_NICOLO=nic.forcolin@gmail.com
 GOOGLE_LOGIN_EMAIL_JESSICA=email-google-di-jessica@gmail.com
 SESSION_SECRET=almeno-32-caratteri-casuali

@@ -18,7 +18,7 @@ export default async function Pagamenti() {
         {payments.length ? `${known} scadenz${known === 1 ? "a nota" : "e note"}${toCheck ? ` · ${toCheck} da verificare` : ""}` : "Nessuna scadenza rilevata"}
         {payments.length ? " · dati letti dalle email, non da estratti conto" : ""}
       </p>
-      <IbanBox masked={maskIban(CONDOMINIO_IBAN)} full={CONDOMINIO_IBAN.replace(/\s+/g, "")} display={formatIban(CONDOMINIO_IBAN)} />
+      {CONDOMINIO_IBAN && <IbanBox masked={maskIban(CONDOMINIO_IBAN)} full={CONDOMINIO_IBAN.replace(/\s+/g, "")} display={formatIban(CONDOMINIO_IBAN)} />}
 
       <section className="block">
         <div className="block-head"><h2>In arrivo</h2></div>
