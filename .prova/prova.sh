@@ -20,6 +20,9 @@ premi "Profilo e impostazioni"; scatta 02-profilo; indietro
 premi "Sospensione acqua"; scatta 03-dettaglio-avviso; indietro
 premi Pagamenti; scatta 04-pagamenti
 premi "Rata spese"; scatta 05-dettaglio-rata; giu; scatta 06-dettaglio-rata-giu; indietro
+indietro; scatta 06b-indietro-home
+premi Pagamenti; premi "Rata spese"; adb shell input keyevent 3; sleep 3; adb shell am kill $P; sleep 2; adb shell pidof $P && echo "ANCORA VIVA"
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 8; scatta 06c-riaperta; indietro; scatta 06d-elenco
 premi Bacheca; scatta 07-avvisi
 premi "Vedi tutto"; scatta 08-vedi-tutto; indietro
 premi Assemblee; scatta 09-assemblee
