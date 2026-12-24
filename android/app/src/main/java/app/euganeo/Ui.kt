@@ -160,6 +160,9 @@ fun ListRow(
     }
 }
 
+/** Cifre tutte della stessa larghezza, così gli importi si incolonnano. */
+val Tabellari @Composable get() = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+
 /** Intestazione verde con la foto del palazzo, come nella Panoramica del sito. */
 @Composable
 fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: () -> Unit) {
