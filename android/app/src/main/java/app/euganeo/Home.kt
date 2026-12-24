@@ -104,8 +104,8 @@ internal fun Panoramica(
 @Composable
 private fun Riquadro(onClick: () -> Unit, quieto: Boolean = false, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().premibile(onClick).clip(RoundedCornerShape(32.dp)).background(if (quieto) Palette.SageContainer else Palette.Card).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().premibile(onClick).clip(RoundedCornerShape(32.dp)).background(if (quieto) Palette.SageContainer else Palette.Card).padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }
 
@@ -153,7 +153,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
             }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 56.dp), shape = CircleShape) { Text("Copia IBAN per pagare", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
         if (p.superate > 0) Text(
-            if (p.superate == 1) "1 scadenza passata da controllare" else "${p.superate} scadenze passate da controllare",
+            if (p.superate == 1) "1 scadenza da controllare" else "${p.superate} scadenze da controllare",
             fontSize = 14.sp, color = Palette.Terracotta, modifier = Modifier.clickable(onClick = onTutti).heightIn(min = 32.dp).padding(top = 6.dp),
         )
     }

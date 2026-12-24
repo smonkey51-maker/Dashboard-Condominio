@@ -102,7 +102,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // In Bacheca i tasti fanno da titolo.
             if (scelta != null) scelta() else Text(titolo, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
+            if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     Column(Modifier.fillMaxSize()) {
