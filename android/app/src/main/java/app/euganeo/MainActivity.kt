@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,6 +69,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -238,11 +240,17 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
     LaunchedEffect(fatto) { if (fatto != null) { delay(7000); fatto = null } }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var tab by remember { mutableStateOf(Tab.Home) }
+    // Se Android chiude l'app in secondo piano, si riparte da dove si era.
+    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     // La terza voce della barra riapre la parte della Bacheca vista per ultima.
-    var ultimaBacheca by remember { mutableStateOf(Tab.Comms) }
+    var ultimaBacheca by rememberSaveable { mutableStateOf(Tab.Comms) }
     if (tab in BACHECA) ultimaBacheca = tab
-    var detail by remember { mutableStateOf<Entry?>(null) }
+    var detail by rememberSaveable(
+        saver = Saver<MutableState<Entry?>, String>(
+            save = { it.value?.ref },
+            restore = { ref -> mutableStateOf(data?.run { payments + meetings + documents + communications }?.firstOrNull { it.ref == ref }) },
+        ),
+    ) { mutableStateOf<Entry?>(null) }
     // Una comunicazione aperta nell'app non è più nuova, anche se l'email risulta ancora da leggere.
     val prefs = remember { Prefs(context) }
     var lette by remember { mutableStateOf(prefs.lette) }
@@ -301,6 +309,11 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
         }
     }
     LaunchedEffect(detail) { if (detail != null) indietro = 0f }
+    // Dalle altre sezioni Indietro porta alla Home, come in Atelier; dalla Home si esce.
+    PredictiveBackHandler(detail == null && tab != Tab.Home) { gesto ->
+        gesto.collect { }
+        tab = Tab.Home
+    }
     val aperte = rememberSaveableStateHolder()
 
     Box(Modifier.fillMaxSize()) {
@@ -492,12 +505,13 @@ private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Uni
                 if (e.due != null && (e.section.isNotEmpty() || e.whenKnown) && e.label != "Pagamento confermato" && !e.paid) add("Aggiungi al calendario" to { aggiungiAlCalendario(context, e) })
                 e.sourceUrl?.let { url -> add("Apri l’originale" to { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } ; Unit }) }
             }
-            item { Scheda(e, dash) }
+            // Prima quello che si può fare, poi i dati.
+            if (azioni.isNotEmpty()) item { Azioni(azioni, !busy) }
             if (e.attachments.isNotEmpty()) {
                 item { Text("Allegati", color = Palette.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 item { Gruppetto(e.attachments.size) { i -> val a = e.attachments[i]; Allegato(a, busy) { open(a) } } }
             }
-            if (azioni.isNotEmpty()) item { Azioni(azioni, !busy) }
+            item { Scheda(e, dash) }
             if (collegate.isNotEmpty()) {
                 item { Text("Collegati", color = Palette.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 item { Gruppetto(collegate.size) { i -> val c = collegate[i]; ListRow(kindOf(c.label), c.title, short(c.date), { onOpen(c) }) } }
