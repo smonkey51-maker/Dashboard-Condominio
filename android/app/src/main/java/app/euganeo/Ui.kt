@@ -1,5 +1,9 @@
 package app.euganeo
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
@@ -9,11 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
 import androidx.annotation.DrawableRes
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -198,39 +196,40 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: 
     }
 }
 
-/**
- * Barra di navigazione flottante (Android 16): una pillola scorre sotto la voce attiva. Le voci non cambiano
- * misura e la pillola si legge solo in fase di disegno, quindi il movimento non ridisegna la schermata.
- */
+/** Barra a pillola come in App Turni: compatta e al centro, la voce scelta si allarga con il suo nome. */
 @Composable
 fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     val tocco = LocalHapticFeedback.current
-    val posizione = animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow), label = "pillola")
-    val pillola = Palette.SageContainer
-    Box(Modifier.fillMaxWidth().background(Palette.Background).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Box(Modifier.fillMaxWidth().background(Palette.Background).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.fillMaxWidth().shadow(6.dp, CircleShape).clip(CircleShape).background(Palette.Card.copy(alpha = 0.92f))
-                .border(1.dp, Palette.Card, CircleShape).padding(6.dp)
-                .drawBehind {
-                    val larghezza = size.width / items.size
-                    drawRoundRect(pillola, Offset(posizione.value * larghezza, 0f), Size(larghezza, size.height), CornerRadius(size.height / 2f))
-                }
-                .selectableGroup(),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.shadow(8.dp, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp)).background(Palette.Card).padding(6.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { i, voce ->
-                val attiva = i == selected
-                val tinta by animateColorAsState(if (attiva) Palette.Primary else Palette.Muted, tween(200), label = "tinta")
-                Column(
-                    Modifier.weight(1f).height(54.dp).clip(CircleShape)
-                        .selectable(selected = attiva, role = Role.Tab) {
-                            if (!attiva) tocco.performHapticFeedback(HapticFeedbackType.ContextClick)
+                val qui = i == selected
+                val fondo by animateColorAsState(if (qui) Palette.Primary else Color.Transparent, label = "fondo")
+                val tinta by animateColorAsState(if (qui) Palette.Card else Palette.Muted, label = "tinta")
+                val scala = remember { Animatable(1f) }
+                LaunchedEffect(qui) {
+                    if (qui) {
+                        scala.snapTo(1f)
+                        scala.animateTo(1.28f, spring(dampingRatio = 0.4f, stiffness = 600f))
+                        scala.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f))
+                    }
+                }
+                Row(
+                    Modifier.then(if (qui) Modifier.weight(1f, fill = false) else Modifier).clip(CircleShape).background(fondo)
+                        .selectable(qui, role = Role.Tab) {
+                            if (!qui) tocco.performHapticFeedback(HapticFeedbackType.ContextClick)
                             onSelect(i)
-                        },
-                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                        }
+                        .semantics { contentDescription = voce.label }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 400f)),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Ico(if (attiva && voce.activeIcon != null) voce.activeIcon else voce.icon, tinta, 22.dp)
-                    Text(voce.label, Modifier.padding(top = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tinta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Icon(painterResource(if (qui && voce.activeIcon != null) voce.activeIcon else voce.icon), null, Modifier.size(24.dp).graphicsLayer { scaleX = scala.value; scaleY = scala.value }, tint = tinta)
+                    if (qui) Text(voce.label, Modifier.padding(start = 6.dp), color = tinta, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
