@@ -1,5 +1,10 @@
 [
  {
+  "build": 25,
+  "data": "2026-12-24",
+  "testo": "App: Indietro torna alla Home, si riparte da dove si era, azioni prima dei dati"
+ },
+ {
   "build": 24,
   "data": "2026-12-24",
   "testo": "Rimuove la prova temporanea"
