@@ -1,5 +1,10 @@
 [
  {
+  "build": 26,
+  "data": "2026-12-25",
+  "testo": "Barra a pillola con la goccia che scorre, come in App Turni"
+ },
+ {
   "build": 25,
   "data": "2026-12-24",
   "testo": "App: Indietro torna alla Home, si riparte da dove si era, azioni prima dei dati"
