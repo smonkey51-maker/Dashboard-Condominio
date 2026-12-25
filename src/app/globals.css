@@ -284,11 +284,16 @@ a.row:hover .row-title { color: var(--m3-primary); text-decoration: underline; t
     background: var(--m3-surface-container-high); box-shadow: 0 8px 24px rgba(var(--m3-shadow), 0.16), var(--elevation-1);
   }
   .pill-nav a {
-    display: inline-flex; align-items: center; flex: 0 0 auto; height: 52px; padding: 10px 12px; border-radius: 999px;
+    position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; height: 52px; padding: 10px 12px; border-radius: 999px;
     color: var(--m3-on-surface-variant); transition: background-color .2s ease, color .2s ease;
   }
   .pill-nav a:active { transform: scale(.94); }
   .pill-nav a.active { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+  /* Goccia che scorre come in App Turni; finché non è misurata il fondo resta sulla voce. */
+  .pill-nav .goccia { position: absolute; top: 6px; bottom: 6px; border-radius: 999px; background: var(--m3-primary-container); opacity: 0; pointer-events: none; }
+  .pill-nav[data-goccia] .goccia { opacity: 1; transition: left .42s cubic-bezier(.3, 1.2, .5, 1), right .24s cubic-bezier(.3, 1.2, .5, 1); }
+  .pill-nav[data-goccia] .goccia[data-verso="sinistra"] { transition: left .24s cubic-bezier(.3, 1.2, .5, 1), right .42s cubic-bezier(.3, 1.2, .5, 1); }
+  .pill-nav[data-goccia] a.active { background: transparent; }
   .pill-nav .nav-icon { display: block; flex: none; width: 24px; height: 24px; }
   .pill-nav a.active .nav-icon { animation: pill-rimbalzo .45s cubic-bezier(.34, 1.56, .64, 1); }
   .pill-nav a.active .nav-icon:not([fill="currentColor"]) { stroke-width: 2.3; }
@@ -302,6 +307,7 @@ a.row:hover .row-title { color: var(--m3-primary); text-decoration: underline; t
   @media (prefers-reduced-motion: reduce) {
     .pill-nav a.active .nav-icon { animation: none; }
     .pill-nav a, .pill-nav .nav-label { transition: none; }
+    .pill-nav[data-goccia] .goccia, .pill-nav[data-goccia] .goccia[data-verso] { transition: none; }
   }
   .login-card { padding: 30px; }
 }
