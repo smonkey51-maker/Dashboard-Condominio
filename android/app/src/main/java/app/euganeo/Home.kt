@@ -162,7 +162,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
 @Composable
 private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onTutte).heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().rimbalzo().clickable(onClick = onTutte).heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when (nuove.size) { 0 -> "Nessuna nuova comunicazione"; 1 -> "1 nuova comunicazione"; else -> "${nuove.size} nuove comunicazioni" },
                 Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Palette.Ink,

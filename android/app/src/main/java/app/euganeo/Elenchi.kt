@@ -291,7 +291,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
         if (storico.isEmpty()) "" else " · ${storico.size} nello storico"
     val inEvidenza = prossime.take(1).map { e ->
         Pezzo {
-            Card(Modifier.clickable { onOpen(e) }) {
+            Card(Modifier.rimbalzo().clickable { onOpen(e) }) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     IconTile(Kind.Meeting, 44.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

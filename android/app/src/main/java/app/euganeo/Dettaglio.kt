@@ -127,7 +127,7 @@ fun Azioni(azioni: List<Pair<String, () -> Unit>>, attive: Boolean) {
 @Composable
 private fun Fatto(nome: String, valore: String, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().clip(LocalGruppo.current.forma).background(Palette.Card).let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 18.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().clip(LocalGruppo.current.forma).background(Palette.Card).let { if (onClick != null) it.rimbalzo().clickable(onClick = onClick) else it }.padding(horizontal = 18.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(nome, Modifier.weight(0.4f), fontSize = 13.5.sp, color = Palette.Muted)
@@ -138,7 +138,7 @@ private fun Fatto(nome: String, valore: String, onClick: (() -> Unit)? = null) {
 @Composable
 fun Allegato(a: Attachment, occupato: Boolean, onApri: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(LocalGruppo.current.forma).background(Palette.Card).clickable(enabled = !occupato, role = Role.Button, onClick = onApri)
+        Modifier.fillMaxWidth().rimbalzo().clip(LocalGruppo.current.forma).background(Palette.Card).clickable(enabled = !occupato, role = Role.Button, onClick = onApri)
             .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
