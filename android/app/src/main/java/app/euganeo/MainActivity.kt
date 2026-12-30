@@ -160,7 +160,7 @@ private fun Root(code: String?, sezione: String?, consumaSezione: () -> Unit, co
             busy = true
             runCatching { withContext(Dispatchers.IO) { Api(s, null).exchange(code, verifier) } }
                 .onSuccess { prefs.session = it; prefs.verifier = null; session = it }
-                .onFailure { toast(context, it.message ?: "Accesso non riuscito") }
+                .onFailure { toast(context, it.motivo("Accesso non riuscito")) }
             busy = false
         }
         if (code != null) consumeCode()
@@ -274,7 +274,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                 Prossima.salva(context, it)
                 EuganeoWidget().updateAll(context)
             }.onFailure {
-                val motivo = it.message ?: "Impossibile caricare i dati"
+                val motivo = it.motivo("Impossibile caricare i dati")
                 if (it is AuthExpired) onLogout() else error = if (data == null) motivo else "Stai vedendo gli ultimi dati salvati. $motivo"
             }
             loading = false
@@ -401,7 +401,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                 TextButton({
                     fatto = null
                     scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { f.annulla() } }.onFailure { toast(context, it.message ?: "Non sono riuscito ad annullare") }
+                        runCatching { withContext(Dispatchers.IO) { f.annulla() } }.onFailure { toast(context, it.motivo("Non sono riuscito ad annullare")) }
                         load()
                     }
                 }, Modifier.heightIn(min = 48.dp)) { Text("Annulla", color = Palette.Card, fontWeight = FontWeight.Bold) }
@@ -453,7 +453,7 @@ private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Uni
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
                 val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.mime.ifBlank { "*/*" }).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 runCatching { context.startActivity(view) }.onFailure { toast(context, "Nessuna app per aprire ${a.filename}") }
-            }.onFailure { toast(context, it.message ?: "Impossibile aprire l’allegato") }
+            }.onFailure { toast(context, it.motivo("Impossibile aprire l’allegato")) }
             busy = false
         }
     }
@@ -470,7 +470,7 @@ private fun DetailScreen(e: Entry, api: Api, dash: Dashboard?, onBack: () -> Uni
                         if (paid != null) api.note(e.ref, paid = e.paid) else api.note(e.ref, due = prima, clearDue = prima == null)
                     })
                 }
-                .onFailure { toast(context, it.message ?: "Non sono riuscito a salvare") }
+                .onFailure { toast(context, it.motivo("Non sono riuscito a salvare")) }
             busy = false
         }
     }

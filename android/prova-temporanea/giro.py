@@ -29,7 +29,7 @@ def apri(attivita): adb('shell', 'am', 'start', '-W', '-n', f'{P}/{attivita}'); 
 import datetime as D
 oggi = D.date.today()
 def g(n): return (oggi + D.timedelta(days=n)).isoformat()
-prepara(True)
+prepara(True); adb('shell', 'dumpsys', 'deviceidle', 'whitelist', '+' + P)
 pag = [{'ref': f'p{i}', 'title': f'Rata {i} gestione ordinaria', 'statusLabel': 'In arrivo' if i < 3 else 'Pagato', 'amount': '€ 245,50', 'due': g(20 * i if i < 3 else -30 * i), 'section': 'arrivo' if i < 3 else 'storico', 'paid': i > 2, 'date': g(-5)} for i in range(1, 13)]
 com = [{'ref': f'c{i}', 'title': f'Avviso numero {i}: pulizia scale e cortile', 'type': 'Comunicazione', 'date': g(-i * 3), 'unread': i < 7, 'summary': 'Testo di prova.'} for i in range(1, 16)]
 ass = [{'ref': f'a{i}', 'title': f'Assemblea ordinaria {i}', 'when': g(15 if i == 1 else -90 * i) + 'T18:30:00', 'hasTime': True, 'whenKnown': True, 'past': i > 1, 'date': g(-9), 'location': 'Sala parrocchiale'} for i in range(1, 9)]
