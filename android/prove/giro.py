@@ -60,6 +60,9 @@ def prepara():
 def apri(attivita='.MainActivity'):
     adb('shell', 'am', 'start', '-W', '-n', f'{P}/{attivita}'); time.sleep(8)
 
+def ferma():
+    adb('shell', 'am', 'force-stop', P); time.sleep(1)
+
 def finisci():
     chiusure = adb('logcat', '-d', '-b', 'crash').decode()
     print(chiusure)
@@ -82,13 +85,25 @@ documenti = [{'ref': f'd{i}', 'title': f'Documento {i} bilancio', 'type': 'Docum
 
 prepara(); notte(True)
 scrivi('shared_prefs/euganeo.xml', "<?xml version='1.0' encoding='utf-8'?><map><string name='sessione_prova'>finta</string></map>")
-scrivi('files/dashboard.json', json.dumps({
+def dati(rate, assemblee, avvisi, documenti): scrivi('files/dashboard.json', json.dumps({
     'user': 'Prova', 'connected': True, 'iban': 'IT00X0000000000000000000000', 'lastRun': {'syncedAt': g(0) + 'T08:00:00Z', 'ok': True},
     'payments': rate, 'meetings': assemblee, 'communications': avvisi, 'documents': documenti}))
+dati(rate, assemblee, avvisi, documenti)
 apri('app.euganeo.MainActivity'); tocca('Più tardi', forse=True); foto('01-home')
 tocca('Pagamenti'); foto('02-pagamenti'); tocca('Vedi tutto  →'); foto('03-tutti'); su(); foto('04-tutti-sotto')
 for _ in range(4): su()
 foto('05-fondo'); indietro()
 tocca('Bacheca'); foto('06-avvisi'); tocca('Assemblee'); foto('07-assemblee'); tocca('Documenti'); foto('08-documenti')
 tocca('Home'); notte(False); foto('09-home-giorno'); tocca('Bacheca'); foto('10-bacheca-giorno')
+
+# Testi e importi molto lunghi, poi nessun dato.
+ferma()
+lungo = 'Rifacimento integrale della copertura, delle grondaie e dell’impianto fotovoltaico condominiale'
+dati([{**r, 'title': lungo, 'amount': '€ 123.456,78', 'section': 'arrivo' if i < 2 else 'superata', 'paid': False} for i, r in enumerate(rate[:4])],
+     [{**a, 'title': lungo, 'location': 'Sala parrocchiale di San Giovanni Battista, via Euganea 1234, secondo piano'} for a in assemblee],
+     [{**c, 'title': lungo} for c in avvisi], [{**d, 'title': lungo} for d in documenti])
+apri('app.euganeo.MainActivity'); foto('11-lunghi-home'); tocca('Pagamenti'); foto('12-lunghi-pagamenti'); tocca('Bacheca'); foto('13-lunghi-avvisi'); tocca('Assemblee'); foto('14-lunghi-assemblee')
+ferma()
+dati([], [], [], [])
+apri('app.euganeo.MainActivity'); foto('15-vuoto-home'); tocca('Pagamenti'); foto('16-vuoto-pagamenti'); tocca('Bacheca'); foto('17-vuoto-avvisi'); tocca('Assemblee'); foto('18-vuoto-assemblee'); tocca('Documenti'); foto('19-vuoto-documenti')
 finisci()

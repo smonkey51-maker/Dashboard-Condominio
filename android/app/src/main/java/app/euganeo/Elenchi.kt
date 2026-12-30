@@ -351,7 +351,7 @@ fun Documenti(tutti: List<Entry>, onOpen: (Entry) -> Unit) {
         else -> filtrati
     }
     val filtrando = testo.isNotBlank() || anno != null || tipo != null
-    val pezzi = sezione(null, visibili, "Nessun documento corrisponde alla ricerca.") { e ->
+    val pezzi = sezione(null, visibili, if (tutti.isEmpty()) "Ancora nessun documento. Arrivano da soli con l’aggiornamento." else "Nessun documento corrisponde alla ricerca.") { e ->
         val n = e.attachments.size
         ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, side = if (n > 0) "$n allegat${if (n == 1) "o" else "i"}" else null)
     }
@@ -376,7 +376,7 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
     var gruppo by rememberSaveable { mutableStateOf<String?>(null) }
     val kinds = GRUPPI.firstOrNull { it.first == gruppo }?.second
     val visibili = tutte.filter { it.contiene(testo) && (kinds == null || it.kind in kinds) }
-    val pezzi = sezione(null, visibili, "Nessuna comunicazione corrisponde alla ricerca.") { e ->
+    val pezzi = sezione(null, visibili, if (tutte.isEmpty()) "Ancora nessuna comunicazione. Arrivano da sole con l’aggiornamento." else "Nessuna comunicazione corrisponde alla ricerca.") { e ->
         ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, unread = e.unread)
     }
     Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni"), pezzi) {
