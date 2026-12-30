@@ -54,7 +54,6 @@ object Palette {
     val Primary: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.primary
     val Band: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.band
     val Card: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.card
-    val Rule: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.rule
     val Outline: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.outline
     val Sage: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.sage
     val SageContainer: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.sageContainer

@@ -5,9 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
@@ -75,16 +73,6 @@ object Updater {
         if (conn.responseCode != 200) throw IOException("Download non riuscito (${conn.responseCode})")
         dest.parentFile?.mkdirs()
         conn.inputStream.use { input -> dest.outputStream().use { input.copyTo(it) } }
-    }
-
-    fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
-
-    /** Apre la schermata di Android dove si consente a quest'app di installare APK. */
-    fun askInstallPermission(context: Context) {
-        context.startActivity(
-            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
     }
 
     fun install(context: Context, apk: File) {
