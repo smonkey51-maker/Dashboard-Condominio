@@ -105,3 +105,17 @@ fun EuganeoTheme(content: @Composable () -> Unit) {
         MaterialTheme(colorScheme = schema(tinte), shapes = Forme, typography = Caratteri, content = content)
     }
 }
+
+/** Le scritte sopra la scheda in evidenza di notte: chiare sul verde. */
+private val Eroe = Tinte(
+    background = Color(0xFF0F3D34), ink = Color(0xFFE7F5F3), muted = Color(0xFFCEE3DF), primary = Color.White,
+    band = Color(0xFF0F3D34), card = Color(0xFF0F3D34), rule = Color(0x33FFFFFF), outline = Color(0x66FFFFFF),
+    sage = Color(0xFFCEE3DF), sageContainer = Color(0x26FFFFFF), terracotta = Color(0xFFF2BBA2),
+    terracottaContainer = Color(0xFF4A2A1C), onTerracottaContainer = Color(0xFFF4E3DA), accent = Color(0xFFE2A184),
+    chipNeutral = Color(0x2EFFFFFF), chipDone = Color(0xFF1D3A2C), error = Color(0xFFFFB4A8), dot = Color(0xFF28B382),
+)
+
+@Composable
+fun SopraEroe(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalTinte provides Eroe, content = content)
+}

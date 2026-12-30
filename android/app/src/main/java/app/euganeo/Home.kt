@@ -1,5 +1,9 @@
 package app.euganeo
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.background
@@ -102,11 +106,21 @@ internal fun Panoramica(
 }
 
 @Composable
-private fun Riquadro(onClick: () -> Unit, quieto: Boolean = false, content: @Composable () -> Unit) {
+private fun Riquadro(onClick: () -> Unit, quieto: Boolean = false, eroe: Boolean = false, content: @Composable () -> Unit) {
+    // Di notte la scheda in evidenza ha la sfumatura verde e le scritte chiare.
+    val acceso = eroe && !quieto && isSystemInDarkTheme()
+    val forma = RoundedCornerShape(if (acceso) 36.dp else 32.dp)
+    val fondo = if (quieto) Palette.SageContainer else Palette.Card
     Column(
-        Modifier.fillMaxWidth().premibile(onClick).clip(RoundedCornerShape(32.dp)).background(if (quieto) Palette.SageContainer else Palette.Card).padding(horizontal = 24.dp, vertical = 20.dp),
+        Modifier.fillMaxWidth().premibile(onClick).clip(forma)
+            .then(
+                if (acceso) Modifier.background(Brush.verticalGradient(listOf(Color(0xFF061A15), Color(0xFF0F3D34), Color(0xFF226A54))))
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), forma)
+                else Modifier.background(fondo),
+            )
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { content() }
+    ) { if (acceso) SopraEroe(content) else content() }
 }
 
 @Composable
@@ -117,7 +131,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
     Riquadro({
         tocco.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
         if (p.voci.size == 1 && prima != null) onOpen(prima) else onTutti()
-    }, quieto = prima == null && p.senzaImporto == 0 && p.superate == 0) {
+    }, quieto = prima == null && p.senzaImporto == 0 && p.superate == 0, eroe = true) {
         if (prima == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(Palette.Primary), contentAlignment = Alignment.Center) {

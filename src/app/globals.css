@@ -375,6 +375,19 @@ a.row:hover .row-title { color: var(--m3-primary); text-decoration: underline; t
     --m3-shadow: 0, 0, 0;
   }
   .priority, .tile, .rows.card, .iban-box, .login-card, .original { border-radius: 28px; }
-  .home-band { border: 1px solid rgb(255 255 255 / .18); }
+  /* La prossima scadenza è la scheda in evidenza: sfumatura verde, importo grande. */
+  .priority:not(.calm) { grid-template-columns: minmax(0, 1fr); padding: 22px 22px 26px; border-radius: 36px; border-color: rgb(255 255 255 / .28); background: linear-gradient(180deg, #061a15 0%, #0f3d34 60%, #226a54 100%); }
+  .priority:not(.calm) > .row-icon, .priority:not(.calm) .chev { display: none; }
+  .priority:not(.calm) .priority-main { padding-right: 0; }
+  .priority:not(.calm) .priority-label { color: #cee3df; }
+  .priority:not(.calm) :is(.priority-title, .priority-meta) { color: #fff; }
+  .priority:not(.calm) .priority-title { font-size: 22px; padding-right: 96px; }
+  .priority:not(.calm) .priority-date { color: #e7f5f3; }
+  .priority:not(.calm) .priority-amount { display: block; font-size: 40px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+  .priority:not(.calm) .priority-bar { left: 22px; right: 22px; bottom: 12px; border-radius: 4px; background: rgb(255 255 255 / .18); }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tile { grid-auto-flow: row; justify-content: stretch; justify-items: start; align-content: center; gap: 4px; min-height: 104px; padding: 14px; text-align: left; }
+  .tile svg { display: none; }
+  .tile span { font-size: 12px; overflow-wrap: anywhere; }
   .pill-nav { border: 1px solid rgb(255 255 255 / .12); }
 }

@@ -34,7 +34,7 @@ export default async function Home() {
               {action.kind === "payment" ? (
                 <>
                   <span className="priority-title">{action.payment.title}</span>
-                  <span className="priority-meta">Pagamento{action.payment.amount ? ` · Importo: ${action.payment.amount}` : ""}</span>
+                  <span className="priority-meta">Pagamento{action.payment.amount ? <> · Importo: <b className="priority-amount">{action.payment.amount}</b></> : null}</span>
                   <span className="priority-date">{action.payment.due ? `Scade il ${longDate(action.payment.due)}` : "Scadenza da verificare"}</span>
                 </>
               ) : (
