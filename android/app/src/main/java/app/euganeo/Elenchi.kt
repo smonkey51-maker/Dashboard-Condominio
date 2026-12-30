@@ -237,8 +237,10 @@ private fun Bonifico(iban: String) {
 private fun Rata(e: Entry, onClick: () -> Unit) {
     val pagata = e.paid || e.label == "Pagamento confermato"
     val (stato, fondo, tinta) = when {
+        // Lo stato si tace quando ripete il titolo del gruppo.
+        e.section == "arrivo" && daPagare(e) || e.section == "storico" && pagata || e.section == "superata" && e.label == "Scadenza superata" ->
+            Triple("", Color.Transparent, Palette.Ink)
         pagata -> Triple("Pagato", Color(0xFFE6F4EA), Color(0xFF1E7E34))
-        e.section == "arrivo" && daPagare(e) -> Triple("Da pagare", Color(0xFFFCE8E6), Color(0xFFC5221F))
         else -> Triple(e.label, Palette.ChipNeutral, Palette.Ink)
     }
     Row(
@@ -267,14 +269,16 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
         tutti.count { it.section == "arrivo" } to "in arrivo", tutti.count { it.section == "superata" } to "da controllare",
         tutti.count { it.section == "storico" } to "nello storico",
     ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" }
-    val visibili = if (solo) tutti.filter(::daPagare) else tutti
+    // Il filtro serve solo se c'è anche altro da nascondere.
+    val filtrabile = tutti.any(::daPagare) && !tutti.all(::daPagare)
+    val visibili = if (solo && filtrabile) tutti.filter(::daPagare) else tutti
     val riga: @Composable (Entry) -> Unit = { e -> Rata(e) { onOpen(e) } }
-    val pezzi = sezione("In arrivo", visibili.filter { it.section == "arrivo" }, "Nessuna scadenza in arrivo.", riga = riga) +
+    val pezzi = sezione("In arrivo", visibili.filter { it.section == "arrivo" }, if (tutti.isEmpty()) null else "Nessuna scadenza in arrivo.", riga = riga) +
         sezione("Scadenza superata", visibili.filter { it.section == "superata" }, nota = "Data passata: controlla l’estratto conto.", riga = riga) +
         sezione("Storico", visibili.filter { it.section == "storico" }, riga = riga)
     Pagina("Pagamenti", sottotitolo, pezzi) {
         if (d.iban.isNotBlank()) Bonifico(d.iban)
-        FilterChip(
+        if (filtrabile) FilterChip(
             solo, { solo = !solo }, { Text("Solo da pagare") },
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card),
         )
@@ -355,7 +359,7 @@ fun Documenti(tutti: List<Entry>, onOpen: (Entry) -> Unit) {
         val n = e.attachments.size
         ListRow(Kind.Document, e.title, nota(e), { onOpen(e) }, side = if (n > 0) "$n allegat${if (n == 1) "o" else "i"}" else null)
     }
-    Pagina("Documenti", plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "", pezzi) {
+    Pagina("Documenti", if (visibili.isEmpty()) null else plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "", pezzi) {
         Cerca(testo, "Cerca per titolo o contenuto") { testo = it }
         LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
             item { Tendina("Tutti gli anni", anno, tutti.map { it.year }.filter { it > 0 }.distinct().sortedDescending().map { it.toString() }) { anno = it } }
@@ -379,7 +383,7 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
     val pezzi = sezione(null, visibili, if (tutte.isEmpty()) "Ancora nessuna comunicazione. Arrivano da sole con l’aggiornamento." else "Nessuna comunicazione corrisponde alla ricerca.") { e ->
         ListRow(kindOf(e.label), e.title, nota(e), { onOpen(e) }, unread = e.unread)
     }
-    Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni"), pezzi) {
+    Pagina("Comunicazioni", if (visibili.isEmpty()) null else plurale(visibili.size, "comunicazione", "comunicazioni"), pezzi) {
         Cerca(testo, "Cerca nelle comunicazioni") { testo = it }
         LazyRow(Modifier.finoAiBordi().sfumaLati(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
             item { Pillolina(gruppo == null, "Tutte") { gruppo = null } }
