@@ -126,9 +126,14 @@ class MainActivity : ComponentActivity() {
         pendingCode = codeOf(intent)
         if (savedInstanceState == null) pendingSezione = intent?.getStringExtra("sezione")
         Avvisi.pianifica(this)
-        AvvisoAggiornamento.pianifica(this)
+        Sottofondo.pianifica(this)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode, pendingSezione, { pendingSezione = null }) { pendingCode = null } } } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Sottofondo.chiedi(this)
     }
 
     override fun onNewIntent(intent: Intent) {

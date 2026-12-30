@@ -117,7 +117,11 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                confirm?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // Da chiusa l'app non può aprire finestre.
+                    if (Sottofondo.inPrimoPiano()) context.startActivity(it) else Sottofondo.chiediConferma(context, it)
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
             else -> Toast.makeText(
