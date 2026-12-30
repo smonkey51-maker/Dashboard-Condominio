@@ -15,7 +15,8 @@ internal class Prefs(context: Context) {
         get() = p.getString("verifier", null)
         set(v) = p.edit().putString("verifier", v).apply()
     var session: String?
-        get() = secret.get()
+        // Solo nella build di debug: il giro di prova entra con una sessione finta (prove/giro.py).
+        get() = secret.get() ?: if (BuildConfig.DEBUG) p.getString("sessione_prova", null) else null
         set(v) = secret.set(v)
     /** Comunicazioni già aperte nell'app. */
     var lette: Set<String>
