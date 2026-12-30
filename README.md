@@ -21,8 +21,8 @@ Importa questo repository in Vercel, crea un **Blob Store privato** collegato al
 ```text
 APP_URL=https://IL-TUO-PROGETTO.vercel.app
 CONDOMINIO_IBAN=IBAN-per-i-bonifici
-GOOGLE_LOGIN_EMAIL_NICOLO=nic.forcolin@gmail.com
-GOOGLE_LOGIN_EMAIL_JESSICA=email-google-di-jessica@gmail.com
+GOOGLE_LOGIN_EMAIL_NICOLO=primo-account@example.com
+GOOGLE_LOGIN_EMAIL_JESSICA=secondo-account@example.com
 SESSION_SECRET=almeno-32-caratteri-casuali
 CRON_SECRET=un-altro-segreto-lungo
 TOKEN_ENCRYPTION_KEY=64-caratteri-esadecimali
@@ -45,7 +45,7 @@ https://IL-TUO-PROGETTO.vercel.app/api/google/callback
 
 **Importante:** nella schermata consenso OAuth porta lo stato da **Testing** a **In produzione**. In modalità Testing Google fa scadere il refresh token dopo 7 giorni e la sincronizzazione si ferma in silenzio (è la causa più comune di una dashboard «ferma»). Se compare l'avviso "autorizzazione scaduta", premi **Ricollega Google**.
 
-L'account da usare è uno solo (`nic.forcolin@gmail.com`): serve sia per entrare sia per leggere Gmail e Calendar.
+L'account da usare è uno solo (quello di `GOOGLE_LOGIN_EMAIL_NICOLO`): serve sia per entrare sia per leggere Gmail e Calendar.
 
 ### 3. Primo accesso
 
