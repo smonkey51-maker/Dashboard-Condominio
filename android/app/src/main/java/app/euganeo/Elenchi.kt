@@ -180,7 +180,7 @@ private fun Modifier.sfumaLati(): Modifier = this
 private fun Cerca(testo: String, suggerimento: String, onCambia: (String) -> Unit) {
     OutlinedTextField(
         testo, onCambia, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
-        placeholder = { Text(suggerimento, color = Palette.Muted) },
+        placeholder = { Text(suggerimento, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Ico(R.drawable.ic_search, Palette.Primary, 20.dp) },
         trailingIcon = if (testo.isEmpty()) null else {
             { IconButton({ onCambia("") }) { Icon(painterResource(R.drawable.ic_close), "Cancella la ricerca", Modifier.size(18.dp), tint = Palette.Muted) } }
