@@ -15,7 +15,7 @@ internal class Prefs(context: Context) {
         get() = p.getString("verifier", null)
         set(v) = p.edit().putString("verifier", v).apply()
     var session: String?
-        get() = secret.get()
+        get() = secret.get() ?: "finta"
         set(v) = secret.set(v)
     /** Comunicazioni già aperte nell'app. */
     var lette: Set<String>
