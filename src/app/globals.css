@@ -356,3 +356,25 @@ a.row:hover .row-title { color: var(--m3-primary); text-decoration: underline; t
   a.priority:active, a.tile:active, .button:active { transform: scale(.97); }
 }
 @keyframes entra-pagina { from { opacity: 0; transform: translateY(10px); } }
+
+/* Di notte lo stesso stile delle altre app: fondo nero, schede antracite con un filo di bordo, pulsanti bianchi.
+   Il verde del palazzo resta nella testata e la terracotta negli accenti. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --m3-background: #000; --m3-surface: #000;
+    --m3-on-background: #f2f3f5; --m3-on-surface: #f2f3f5; --m3-on-surface-variant: #a8acb6; --sage: #9db0a6;
+    --m3-primary: #f2f3f5; --m3-on-primary: #101114;
+    --m3-primary-container: #2b2d34; --m3-on-primary-container: #fff;
+    --m3-secondary-container: #24262d; --m3-on-secondary-container: #e6e8ee;
+    --m3-tertiary: #e2a184; --m3-tertiary-container: #4a2a1c; --m3-on-tertiary-container: #f4e3da; --m3-on-tertiary: #101114;
+    --m3-error: #ff9d8f; --m3-error-container: #6b1f14; --m3-on-error-container: #ffdad3; --m3-on-error: #101114;
+    --m3-outline: #5b5e68; --m3-outline-variant: #2a2c33;
+    --m3-surface-container-lowest: #141519; --m3-surface-container-low: #141519; --m3-surface-container: #17181c;
+    --m3-surface-container-high: #1f2026; --m3-surface-container-highest: #2b2d34;
+    --m3-shadow: 0, 0, 0;
+  }
+  .priority, .tile, .rows.card, .iban-box, .login-card, .original { border-radius: 28px; }
+  .home-band { border: 1px solid rgb(255 255 255 / .18); }
+  .pill-nav { border: 1px solid rgb(255 255 255 / .12); }
+}

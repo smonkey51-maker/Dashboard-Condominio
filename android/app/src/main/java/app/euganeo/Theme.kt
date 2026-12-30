@@ -1,6 +1,8 @@
 package app.euganeo
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
@@ -18,7 +20,7 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.material3.Typography
 import androidx.compose.ui.unit.dp
 
-/** Le tinte del sito, in versione chiara: bianco sporco, verde bosco, salvia e terracotta. */
+/** Le tinte del sito: di giorno bianco sporco, verde bosco, salvia e terracotta. */
 class Tinte(
     val background: Color, val ink: Color, val muted: Color, val primary: Color, val band: Color, val card: Color,
     val rule: Color, val outline: Color, val sage: Color, val sageContainer: Color, val terracotta: Color,
@@ -32,6 +34,14 @@ private val Giorno = Tinte(
     sage = Color(0xFF73877D), sageContainer = Color(0xFFE6EFEA), terracotta = Color(0xFF8F4F34),
     terracottaContainer = Color(0xFFF4E3DA), onTerracottaContainer = Color(0xFF5E331F), accent = Color(0xFFC48C70),
     chipNeutral = Color(0xFFE9E3D8), chipDone = Color(0xFFE6EFEA), error = Color(0xFFA63A2B), dot = Color(0xFF28B382),
+)
+
+private val Notte = Tinte(
+    background = Color(0xFF000000), ink = Color(0xFFF2F3F5), muted = Color(0xFFA8ACB6), primary = Color(0xFFF2F3F5),
+    band = Color(0xFF0F3D34), card = Color(0xFF141519), rule = Color(0xFF2A2C33), outline = Color(0xFF5B5E68),
+    sage = Color(0xFF9DB0A6), sageContainer = Color(0xFF24262D), terracotta = Color(0xFFE2A184),
+    terracottaContainer = Color(0xFF4A2A1C), onTerracottaContainer = Color(0xFFF4E3DA), accent = Color(0xFFC48C70),
+    chipNeutral = Color(0xFF2B2D34), chipDone = Color(0xFF1D3A2C), error = Color(0xFFFF9D8F), dot = Color(0xFF28B382),
 )
 
 private val LocalTinte = staticCompositionLocalOf { Giorno }
@@ -58,7 +68,7 @@ object Palette {
     val Dot: Color @Composable @ReadOnlyComposable get() = LocalTinte.current.dot
 }
 
-private fun schema(t: Tinte) = lightColorScheme(
+private fun schema(t: Tinte) = (if (t === Notte) darkColorScheme() else lightColorScheme()).copy(
     background = t.background, onBackground = t.ink, surface = t.background, onSurface = t.ink,
     surfaceVariant = t.sageContainer, onSurfaceVariant = t.muted, primary = t.primary, onPrimary = t.card,
     outline = t.outline, error = t.error,
@@ -87,10 +97,11 @@ private val Forme = Shapes(
     medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** Sempre chiaro: testi e documenti si leggono meglio. Di scuro resta solo la testata col palazzo. */
+/** Di giorno chiaro; di notte fondo nero e schede antracite, come nelle altre app. */
 @Composable
 fun EuganeoTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalTinte provides Giorno) {
-        MaterialTheme(colorScheme = schema(Giorno), shapes = Forme, typography = Caratteri, content = content)
+    val tinte = if (isSystemInDarkTheme()) Notte else Giorno
+    CompositionLocalProvider(LocalTinte provides tinte) {
+        MaterialTheme(colorScheme = schema(tinte), shapes = Forme, typography = Caratteri, content = content)
     }
 }
