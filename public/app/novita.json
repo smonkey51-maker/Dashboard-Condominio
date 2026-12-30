@@ -1,5 +1,10 @@
 [
  {
+  "build": 31,
+  "data": "2026-12-30",
+  "testo": "Il suggerimento della ricerca sta su una riga; via la prova temporanea"
+ },
+ {
   "build": 30,
   "data": "2026-12-30",
   "testo": "Merge remote-tracking branch 'origin/main' into claude/nuovo-aspetto"
