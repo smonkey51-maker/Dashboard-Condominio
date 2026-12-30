@@ -27,7 +27,7 @@ class Pezzo(val titolo: Boolean = false, val stacco: Dp = 10.dp, val contenuto: 
 @Composable
 fun UnaSchermata(contenuto: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val alto = maxHeight
+        val alto = maxHeight - LocalSottoBarra.current
         Column(Modifier.verticalScroll(rememberScrollState())) { Column(Modifier.fillMaxWidth().height(alto)) { contenuto() } }
     }
 }

@@ -1,5 +1,6 @@
 package app.euganeo
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectableGroup
@@ -67,21 +68,23 @@ import androidx.compose.ui.unit.sp
 /** Il selettore che prende il posto del titolo nelle sezioni raggruppate. */
 val LocalScelta = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
-/** Tasti uniti: quello scelto è pieno e tondo, gli altri più squadrati. */
+/** Una pillola sola: la voce scelta scorre da una casella all'altra. I `capi` stanno fuori, perché ogni sezione ridisegna i suoi tasti. */
 @Composable
-fun SceltaBacheca(voci: List<String>, scelta: Int, onScegli: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+fun SceltaBacheca(voci: List<String>, scelta: Int, capi: Pair<() -> Float, () -> Float>, onScegli: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(CircleShape).background(Palette.Card).padding(4.dp)
+            .scorrevole(capi, voci.size, 0.dp, Palette.Primary).selectableGroup(),
+    ) {
         voci.forEachIndexed { i, voce ->
             val qui = i == scelta
-            val inizio = if (i == 0 || qui) 26.dp else 8.dp
-            val fine = if (i == voci.lastIndex || qui) 26.dp else 8.dp
+            val tinta by animateColorAsState(if (qui) Palette.Card else Palette.Ink, label = "tinta")
             Box(
-                Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(inizio, fine, fine, inizio))
-                    .background(if (qui) Palette.Primary else Palette.Card).selectable(qui, role = Role.Tab) { onScegli(i) },
+                Modifier.weight(1f).height(48.dp).clip(CircleShape)
+                    .selectable(qui, role = Role.Tab) { onScegli(i) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    voce, Modifier.padding(horizontal = 6.dp), fontWeight = FontWeight.Bold, color = if (qui) Palette.Card else Palette.Ink, maxLines = 1, softWrap = false,
+                    voce, Modifier.padding(horizontal = 6.dp), fontWeight = FontWeight.Bold, color = tinta, maxLines = 1, softWrap = false,
                     autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
                 )
             }
@@ -107,7 +110,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
     }
     Column(Modifier.fillMaxSize()) {
         StatusStrip()
-        if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.Top) {
+        if (tutto) LazyColumn(Modifier.fillMaxSize().sfumaCima(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp + LocalSottoBarra.current), verticalArrangement = Arrangement.Top) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     TastoIndietro { tutto = false }

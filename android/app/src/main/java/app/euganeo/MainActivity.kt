@@ -1,5 +1,10 @@
 package app.euganeo
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import android.content.ClipData
@@ -29,13 +34,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.foundation.clickable
 import androidx.glance.appwidget.updateAll
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,13 +55,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -250,6 +246,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
     // La terza voce della barra riapre la parte della Bacheca vista per ultima.
     var ultimaBacheca by rememberSaveable { mutableStateOf(Tab.Comms) }
     if (tab in BACHECA) ultimaBacheca = tab
+    val capiBacheca = allungo(BACHECA.indexOf(ultimaBacheca))
     var detail by rememberSaveable(
         saver = Saver<MutableState<Entry?>, String>(
             save = { it.value?.ref },
@@ -320,6 +317,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
         tab = Tab.Home
     }
     val aperte = rememberSaveableStateHolder()
+    val sottoBarra = AltezzaBarra + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(Modifier.fillMaxSize()) {
     AnimatedContent(
@@ -347,15 +345,18 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                 if (f.festa) festa++
                 load()
             }) }
-        } else aperte.SaveableStateProvider("elenco") { Column(Modifier.fillMaxSize().background(Palette.Background)) {
-        PullToRefreshBox(isRefreshing = trascinato, onRefresh = { trascinato = true; load(true) }, modifier = Modifier.weight(1f)) {
+        } else aperte.SaveableStateProvider("elenco") { Box(Modifier.fillMaxSize().background(Palette.Background)) {
+        PullToRefreshBox(isRefreshing = trascinato, onRefresh = { trascinato = true; load(true) }, modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = tab,
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
+                // Dentro la Bacheca si muove solo la voce scelta: i tasti restano fermi.
+                if (targetState in BACHECA && initialState in BACHECA) EnterTransition.None togetherWith ExitTransition.None else {
                 val verso = if (targetState.ordinal > initialState.ordinal) 1 else -1
                 val moto = tween<IntOffset>(220, easing = FastOutSlowInEasing)
                 (slideInHorizontally(moto) { verso * it / 12 } + fadeIn(tween(180))) togetherWith fadeOut(tween(80))
+                }
             },
             label = "sezione",
         ) { voce -> Column(Modifier.fillMaxSize()) {
@@ -372,8 +373,9 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
                 }
                 else -> aperte.SaveableStateProvider(voce.name) { CompositionLocalProvider(
                     LocalScelta provides if (voce in BACHECA) {
-                        { SceltaBacheca(BACHECA.map { it.bar.label }, BACHECA.indexOf(voce)) { tab = BACHECA[it] } }
+                        { SceltaBacheca(BACHECA.map { it.bar.label }, BACHECA.indexOf(voce), capiBacheca) { tab = BACHECA[it] } }
                     } else null,
+                    LocalSottoBarra provides sottoBarra,
                 ) { when (voce) {
                     Tab.Home -> Panoramica(
                         dash, comunicazioni(dash).filter { it.unread }, site, loading, error, onOpen = { detail = it },
@@ -388,6 +390,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
             }
         } }
         }
+        Column(Modifier.align(Alignment.BottomCenter)) {
         fatto?.let { f ->
             Row(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.Primary).padding(start = 16.dp, end = 4.dp)
@@ -405,6 +408,7 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
             }
         }
         BottomBar(VOCI_BARRA, minOf(tab.ordinal, 2)) { tab = if (it < 2) Tab.entries[it] else ultimaBacheca }
+        }
         } }
     }
     Coriandoli(festa, listOf(Palette.Primary, Palette.Accent, Palette.Terracotta))

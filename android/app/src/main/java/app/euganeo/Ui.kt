@@ -18,7 +18,6 @@ import kotlin.math.floor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,7 +34,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -211,17 +209,10 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: 
     }
 }
 
-/** Barra a pillola come in App Turni: sotto la voce scelta c'è una goccia che scorre verso la successiva. */
+/** I due capi di qualcosa che scorre tra caselle: quello davanti corre avanti, l'altro lo segue. */
 @Composable
-fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
-    // Con le animazioni di Android spente la goccia salta direttamente sulla voce.
-    val risolutore = LocalContext.current.contentResolver
-    val anima = remember { Settings.Global.getFloat(risolutore, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
-    // Dove comincia e finisce ogni voce: si scrive nel disporle e si legge nel disegnare la goccia.
-    val sinistre = remember(items.size) { List(items.size) { mutableFloatStateOf(0f) } }
-    val destre = remember(items.size) { List(items.size) { mutableFloatStateOf(0f) } }
-    // Il capo davanti della goccia corre, quello dietro lo segue.
-    val indice = (selected).coerceIn(0, items.size - 1)
+internal fun allungo(indice: Int): Pair<() -> Float, () -> Float> {
+    val anima = animazioniAttive()
     val memoria = remember { intArrayOf(indice, indice) }
     if (memoria[1] != indice) {
         memoria[0] = memoria[1]
@@ -232,6 +223,41 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     val dietro: AnimationSpec<Float> = if (anima) spring(dampingRatio = 0.82f, stiffness = 340f) else snap()
     val inizio = animateFloatAsState(indice.toFloat(), if (avanti) dietro else davanti, label = "inizio-goccia")
     val fine = animateFloatAsState(indice + 1f, if (avanti) davanti else dietro, label = "fine-goccia")
+    return Pair({ inizio.value }, { fine.value })
+}
+
+/** La voce scelta, disegnata dietro a caselle larghe uguali: scorre dall'una all'altra. */
+internal fun Modifier.scorrevole(capi: Pair<() -> Float, () -> Float>, quante: Int, fessura: Dp, colore: Color): Modifier = drawBehind {
+    val vuoto = fessura.toPx()
+    val passo = (size.width + vuoto) / quante
+    val sx = capi.first() * passo
+    val dx = capi.second() * passo - vuoto
+    drawRoundRect(colore, Offset(sx, 0f), Size((dx - sx).coerceAtLeast(size.height), size.height), CornerRadius(size.height / 2f))
+}
+
+@Composable
+internal fun animazioniAttive(): Boolean {
+    val risolutore = LocalContext.current.contentResolver
+    return remember { Settings.Global.getFloat(risolutore, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
+}
+
+/** Quanto spazio copre la barra in basso: le pagine ci scorrono sotto e lo lasciano libero in fondo. */
+internal val LocalSottoBarra = compositionLocalOf { 0.dp }
+
+/** L'altezza della barra: le voci, il bordo della pillola e i margini. */
+internal val AltezzaBarra = 76.dp
+
+/** Barra a pillola come in App Turni: sotto la voce scelta c'è una goccia che scorre verso la successiva. */
+@Composable
+fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
+    // Con le animazioni di Android spente la goccia salta direttamente sulla voce.
+    val anima = animazioniAttive()
+    // Dove comincia e finisce ogni voce: si scrive nel disporle e si legge nel disegnare la goccia.
+    val sinistre = remember(items.size) { List(items.size) { mutableFloatStateOf(0f) } }
+    val destre = remember(items.size) { List(items.size) { mutableFloatStateOf(0f) } }
+    // Il capo davanti della goccia corre, quello dietro lo segue.
+    val indice = (selected).coerceIn(0, items.size - 1)
+    val (inizio, fine) = allungo(indice)
     fun tra(bordi: List<State<Float>>, a: Float): Float {
         val i = floor(a).toInt().coerceIn(0, bordi.lastIndex)
         val j = (i + 1).coerceAtMost(bordi.lastIndex)
@@ -240,7 +266,7 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
     val colore = Palette.Primary
     val su = Palette.Card
     val spento = Palette.Muted
-    Box(Modifier.fillMaxWidth().background(Palette.Background).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = Palette.Card, shadowElevation = 6.dp) {
             Layout(
                 content = {
@@ -253,8 +279,8 @@ fun BottomBar(items: List<BarItem>, selected: Int, onSelect: (Int) -> Unit) {
                     .padding(6.dp)
                     .selectableGroup()
                     .drawBehind {
-                        val sx = tra(sinistre, inizio.value)
-                        val dx = tra(destre, fine.value - 1f)
+                        val sx = tra(sinistre, inizio())
+                        val dx = tra(destre, fine() - 1f)
                         drawRoundRect(
                             colore, topLeft = Offset(sx, 0f), size = Size((dx - sx).coerceAtLeast(size.height), size.height),
                             cornerRadius = CornerRadius(size.height / 2f),
