@@ -1,5 +1,10 @@
 [
  {
+  "build": 33,
+  "data": "2026-12-30",
+  "testo": "Pagamenti: lo stato si tace quando ripete il titolo del gruppo; via conteggi a zero e filtro inutile"
+ },
+ {
   "build": 32,
   "data": "2026-12-30",
   "testo": "Via le etichette che ripetono il nome della sezione"
