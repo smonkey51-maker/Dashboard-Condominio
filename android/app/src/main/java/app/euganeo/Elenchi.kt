@@ -155,6 +155,9 @@ private fun sezione(titolo: String?, voci: List<Entry>, vuoto: String? = null, n
 
 private fun plurale(n: Int, uno: String, tanti: String) = if (n == 1) "1 $uno" else "$n $tanti"
 
+/** Tipo e data; il tipo si tace quando ripete il nome della sezione. */
+internal fun nota(e: Entry) = listOfNotNull(e.label.takeIf { it.isNotBlank() && it != "Comunicazione" && it != "Documento" }, short(e.date)).joinToString(" · ")
+
 private fun Entry.contiene(testo: String): Boolean {
     val t = testo.trim()
     return t.isEmpty() || listOfNotNull(title, subject, summary).any { it.contains(t, ignoreCase = true) }
@@ -271,13 +274,10 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
         sezione("Storico", visibili.filter { it.section == "storico" }, riga = riga)
     Pagina("Pagamenti", sottotitolo, pezzi) {
         if (d.iban.isNotBlank()) Bonifico(d.iban)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (solo) "Scadenze aperte" else "Tutte le rate", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
-            FilterChip(
-                solo, { solo = !solo }, { Text("Solo da pagare") },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card),
-            )
-        }
+        FilterChip(
+            solo, { solo = !solo }, { Text("Solo da pagare") },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Palette.Primary, selectedLabelColor = Palette.Card),
+        )
     }
 }
 
@@ -309,7 +309,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     }
     val pezzi = inEvidenza + sezione("In programma", prossime.drop(1), riga = riga) +
         sezione("Storico", storico, "Nessuna assemblea passata rilevata.", riga = riga) +
-        sezione("Verbali", verbali) { e -> ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }) }
+        sezione("Verbali", verbali) { e -> ListRow(Kind.Document, e.title, nota(e), { onOpen(e) }) }
     Pagina("Assemblee", sottotitolo, pezzi)
 }
 
@@ -353,7 +353,7 @@ fun Documenti(tutti: List<Entry>, onOpen: (Entry) -> Unit) {
     val filtrando = testo.isNotBlank() || anno != null || tipo != null
     val pezzi = sezione(null, visibili, if (tutti.isEmpty()) "Ancora nessun documento. Arrivano da soli con l’aggiornamento." else "Nessun documento corrisponde alla ricerca.") { e ->
         val n = e.attachments.size
-        ListRow(Kind.Document, e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, side = if (n > 0) "$n allegat${if (n == 1) "o" else "i"}" else null)
+        ListRow(Kind.Document, e.title, nota(e), { onOpen(e) }, side = if (n > 0) "$n allegat${if (n == 1) "o" else "i"}" else null)
     }
     Pagina("Documenti", plurale(visibili.size, "documento", "documenti") + if (filtrando) " con questi filtri" else "", pezzi) {
         Cerca(testo, "Cerca per titolo o contenuto") { testo = it }
@@ -377,7 +377,7 @@ fun Comunicazioni(tutte: List<Entry>, onOpen: (Entry) -> Unit) {
     val kinds = GRUPPI.firstOrNull { it.first == gruppo }?.second
     val visibili = tutte.filter { it.contiene(testo) && (kinds == null || it.kind in kinds) }
     val pezzi = sezione(null, visibili, if (tutte.isEmpty()) "Ancora nessuna comunicazione. Arrivano da sole con l’aggiornamento." else "Nessuna comunicazione corrisponde alla ricerca.") { e ->
-        ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) }, unread = e.unread)
+        ListRow(kindOf(e.label), e.title, nota(e), { onOpen(e) }, unread = e.unread)
     }
     Pagina("Comunicazioni", plurale(visibili.size, "comunicazione", "comunicazioni"), pezzi) {
         Cerca(testo, "Cerca nelle comunicazioni") { testo = it }

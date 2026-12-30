@@ -187,7 +187,7 @@ private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: ()
             nuove.mapIndexed { i, e ->
                 Pezzo(stacco = 2.dp) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalGruppo provides Gruppo(i == 0, i == nuove.lastIndex)) {
-                        ListRow(kindOf(e.label), e.title, "${e.label} · ${short(e.date)}", { onOpen(e) })
+                        ListRow(kindOf(e.label), e.title, nota(e), { onOpen(e) })
                     }
                 }
             },
