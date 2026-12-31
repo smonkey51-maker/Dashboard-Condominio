@@ -20,21 +20,23 @@ export function pickAmount(text: string): { amount: string | null; ambiguous: bo
 }
 
 // La «situazione contabile» dell'amministratore: una tabella senza €, con una riga per rata
-// (numero, scadenza, preventivo, da versare, versato). Si segnala la prima rata non ancora coperta.
-export function rataAperta(text: string): { amount: string; due: Date } | null {
-  if (!/situazione contabile/i.test(text)) return null;
+// (numero, scadenza, preventivo, da versare, versato). Si segnalano tutte le rate non ancora coperte.
+export type Rata = { numero: number; amount: string; due: string };
+export function rateAperte(text: string): Rata[] {
+  if (!/situazione contabile/i.test(text)) return [];
   const cifra = String.raw`(-?\d{1,3}(?:\.\d{3})*,\d{2})`;
-  const riga = new RegExp(String.raw`^\s*\d{1,2}\s+(\d{2})-(\d{2})-(\d{4})\s+${cifra}\s+${cifra}(?:\s+${cifra})?`, "gm");
+  const riga = new RegExp(String.raw`^\s*(\d{1,2})\s+(\d{2})-(\d{2})-(\d{4})\s+${cifra}\s+${cifra}(?:\s+${cifra})?`, "gm");
   const numero = (s = "0") => Number(s.replace(/\./g, "").replace(",", "."));
-  for (const [, giorno, mese, anno, , daVersare, versato] of text.matchAll(riga)) {
+  const aperte: Rata[] = [];
+  for (const [, n, giorno, mese, anno, , daVersare, versato] of text.matchAll(riga)) {
     const resto = Math.round((numero(daVersare) - numero(versato)) * 100) / 100;
-    if (resto > 0) return { amount: `€ ${resto.toFixed(2).replace(".", ",")}`, due: fineGiornata(+anno, +mese - 1, +giorno) };
+    if (resto > 0) aperte.push({ numero: +n, amount: `€ ${resto.toFixed(2).replace(".", ",")}`, due: fineGiornata(+anno, +mese - 1, +giorno).toISOString() });
   }
-  return null;
+  return aperte;
 }
 
 export type Extracted = {
-  tabella?: boolean;             // importo e scadenza presi dalla tabella delle rate: valgono più di oggetto e anteprima
+  rate?: Rata[];                 // le rate aperte della tabella: valgono più di oggetto e anteprima
   amount: string | null;
   due: string | null;            // ISO date
   source: "testo email" | "allegato" | null;
@@ -48,8 +50,8 @@ export function extractFromTexts(sources: { label: "testo email" | "allegato"; t
   let source: Extracted["source"] = null;
   let ambiguous = false;
   for (const s of sources) {
-    const rata = rataAperta(s.text);
-    if (rata) return { amount: rata.amount, due: rata.due.toISOString(), source: s.label, tabella: true, checked_at: new Date().toISOString() };
+    const rate = rateAperte(s.text);
+    if (rate.length) return { amount: rate[0].amount, due: rate[0].due, source: s.label, rate, checked_at: new Date().toISOString() };
   }
   for (const s of sources) {
     const a = pickAmount(s.text);

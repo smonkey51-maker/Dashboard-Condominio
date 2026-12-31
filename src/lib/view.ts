@@ -144,25 +144,30 @@ export type Payment = {
 // so it only says the deadline has passed.
 export function paymentsOf(items: SyncedItem[]): Payment[] {
   const now = Date.now();
-  const list: Payment[] = items.filter((i) => kindOf(i) === "payment").map((item) => {
+  const list: Payment[] = items.filter((i) => kindOf(i) === "payment").flatMap((item) => {
+    const rate = item.extracted?.rate;
+    // Una voce per rata aperta. «Pagata» e la data scelta a mano valgono per la prima, quella che scade prima.
+    return (rate?.length ? rate : [undefined]).map((rata, n) => {
+    const note = n === 0 ? item.note : undefined;
     const text = `${item.title} ${item.summary || ""}`;
     const fromSubject = extractAmount(text);
     const found = item.extracted;
-    const manual = item.note?.due ? new Date(`${item.note.due}T21:59:59Z`) : null;
-    const due = manual && !Number.isNaN(manual.getTime()) ? manual : (found?.tabella && found.due ? new Date(found.due) : extractDueDate(text, item.occurred_at) ?? (found?.due ? new Date(found.due) : null));
-    const status: PaymentStatus = item.note?.paid || CONFIRMED.test(text) ? "confermata" : !due ? "da-verificare" : due.getTime() >= now ? "futura" : "superata";
+    const manual = note?.due ? new Date(`${note.due}T21:59:59Z`) : null;
+    const due = manual && !Number.isNaN(manual.getTime()) ? manual : (rata ? new Date(rata.due) : extractDueDate(text, item.occurred_at) ?? (found?.due ? new Date(found.due) : null));
+    const status: PaymentStatus = note?.paid || CONFIRMED.test(text) ? "confermata" : !due ? "da-verificare" : due.getTime() >= now ? "futura" : "superata";
     const ageDays = (now - (due ?? new Date(item.occurred_at)).getTime()) / DAY;
     let section: Payment["section"] = "storico";
     if (status === "futura") section = "arrivo";
     else if (status === "da-verificare" && ageDays <= 60) section = "arrivo";
     else if (status === "superata" && ageDays <= 180) section = "superata";
-    const amount = (found?.tabella ? found.amount : fromSubject) ?? found?.amount ?? null;
+    const amount = rata?.amount ?? fromSubject ?? found?.amount ?? null;
     return {
-      item, title: normalizeTitle(item.title), amount,
-      amountSource: fromSubject && !found?.tabella ? "oggetto" : found?.amount ? found.source : null,
+      item, title: rata ? `Rata ${rata.numero}` : normalizeTitle(item.title), amount,
+      amountSource: fromSubject && !rata ? "oggetto" : found?.amount ? found.source : null,
       amountAmbiguous: !amount && Boolean(found?.ambiguous),
-      due, dueManual: Boolean(item.note?.due), paid: Boolean(item.note?.paid), rata: Boolean(found?.tabella) || isRata(text), status, section,
+      due, dueManual: Boolean(note?.due), paid: Boolean(note?.paid), rata: Boolean(rata) || isRata(text), status, section,
     };
+    });
   });
   const rank = { arrivo: 0, superata: 1, storico: 2 } as const;
   const key = (p: Payment) => (p.due ?? new Date(p.item.occurred_at)).getTime();

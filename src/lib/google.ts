@@ -288,7 +288,8 @@ async function extractFor(gmail: ReturnType<typeof google.gmail>, id: string, pa
 // A reading that found neither amount nor deadline (PDF not readable yet, temporary error) is retried
 // at most every 6 hours instead of being kept forever.
 const RETRY_EMPTY_MS = 6 * 3600000;
-const needsReading = (e?: Extracted) => !e || (!e.amount && !e.due && Date.now() - new Date(e.checked_at).getTime() > RETRY_EMPTY_MS);
+// Una lettura di prima delle rate multiple ha solo la prima: si rifà.
+const needsReading = (e?: Extracted) => !e || ("tabella" in e && !e.rate) || (!e.amount && !e.due && Date.now() - new Date(e.checked_at).getTime() > RETRY_EMPTY_MS);
 
 const MAX_NEW_EXTRACTIONS = 25; // keeps a sync well inside the function time limit; the rest follows next time
 

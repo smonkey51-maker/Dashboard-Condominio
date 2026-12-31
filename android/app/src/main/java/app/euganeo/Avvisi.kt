@@ -48,8 +48,8 @@ object Avvisi {
                 giorni in 3..7 -> 7
                 else -> return@forEach
             }
-            val chiave = "${p.ref}|$soglia"
-            if (chiave in fatti || (soglia == 7 && "${p.ref}|2" in fatti)) return@forEach
+            val chiave = "${p.ref}|${p.due}|$soglia" // una mail può portare più rate
+            if (chiave in fatti || (soglia == 7 && "${p.ref}|${p.due}|2" in fatti)) return@forEach
             val quando = when (giorni) { 0L -> "oggi"; 1L -> "domani"; else -> "tra $giorni giorni" }
             add(Promemoria(chiave, "Scadenza $quando", listOfNotNull(p.title, p.amount).joinToString(" · ")))
         }
