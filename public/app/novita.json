@@ -1,5 +1,10 @@
 [
  {
+  "build": 35,
+  "data": "2026-12-31",
+  "testo": "App: l'avviso di scadenza distingue le rate di una stessa mail senza cambiare quelli già dati"
+ },
+ {
   "build": 33,
   "data": "2026-12-30",
   "testo": "Pagamenti: lo stato si tace quando ripete il titolo del gruppo; via conteggi a zero e filtro inutile"
