@@ -66,6 +66,9 @@ class EuganeoTest {
         val oggi = java.time.LocalDate.parse("2026-12-10")
         val d = dash(payments = listOf(entry("a", due = "2026-12-16")))
         assertEquals(listOf("a|7"), Avvisi.scadenze(d, oggi, emptySet()).map { it.chiave })
+        // Due rate dalla stessa mail: l'avviso della prima non zittisce la seconda.
+        val rate = dash(payments = listOf(entry("a", due = "2026-10-11"), entry("a", due = "2026-12-11")))
+        assertEquals(1, Avvisi.scadenze(rate, oggi, setOf("a|7")).size)
         assertTrue(Avvisi.scadenze(d, oggi, setOf("a|7")).isEmpty())
         assertEquals(listOf("a|2"), Avvisi.scadenze(d, oggi.plusDays(5), setOf("a|7")).map { it.chiave })
         assertTrue(Avvisi.scadenze(d, oggi.plusDays(5), setOf("a|2")).isEmpty())
