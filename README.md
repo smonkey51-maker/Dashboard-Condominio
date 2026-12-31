@@ -6,7 +6,7 @@ Dashboard privata e mobile per monitorare pagamenti, assemblee, comunicazioni e 
 
 - È pubblicata su Vercel: non servono PC acceso, Docker o server domestici.
 - Un cron job di Vercel richiama la sincronizzazione una volta al giorno.
-- Dalla casella Gmail vengono lette solo le email con le etichette `CONDOMINIO EUGANEO` e `CONDOMINIO_ELABORATO`.
+- Dalla casella Gmail vengono lette le email con le etichette `CONDOMINIO EUGANEO` e `CONDOMINIO_ELABORATO`, e quelle degli ultimi 90 giorni di chi in quelle mail scrive almeno tre volte (l’amministratore).
 - Gmail e Google Calendar sono usati solo in lettura.
 - La dashboard salva soltanto oggetto, mittente, data, breve anteprima, numero di allegati e link originale.
 - Stato e refresh token Google sono cifrati con AES-256-GCM prima di essere salvati in un Vercel Blob privato.

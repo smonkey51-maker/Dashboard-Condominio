@@ -140,7 +140,21 @@ function normalize(item: IncomingItem): SyncedItem {
 const CONDOMINIO_LABELS = ["condominio euganeo", "condominio_elaborato"];
 const MAX_EMAILS = 300;
 
-async function listEmailIds(gmail: ReturnType<typeof google.gmail>) {
+// Le etichette non le mette nessuno da sé: chi scrive più volte nelle mail già raccolte (l'amministratore)
+// viene cercato anche senza etichetta. Gli indirizzi di chi usa l'app restano fuori.
+const VOLTE_PER_MITTENTE = 3;
+export function mittentiAbituali(items: Pick<SyncedItem, "source" | "sender">[], esclusi: string[]) {
+  const volte = new Map<string, number>();
+  for (const item of items) {
+    if (item.source !== "gmail" || !item.sender) continue;
+    const indirizzo = (item.sender.match(/<([^>]+)>/)?.[1] ?? item.sender).trim().toLowerCase();
+    if (!/^[^\s@()<>]+@[^\s@()<>]+$/.test(indirizzo) || esclusi.includes(indirizzo)) continue;
+    volte.set(indirizzo, (volte.get(indirizzo) ?? 0) + 1);
+  }
+  return [...volte].filter(([, n]) => n >= VOLTE_PER_MITTENTE).map(([indirizzo]) => indirizzo);
+}
+
+async function listEmailIds(gmail: ReturnType<typeof google.gmail>, mittenti: string[]) {
   const { data } = await gmail.users.labels.list({ userId: "me" });
   const labelIds = (data.labels || [])
     .filter((label) => label.id && CONDOMINIO_LABELS.includes((label.name || "").trim().toLowerCase()))
@@ -153,6 +167,11 @@ async function listEmailIds(gmail: ReturnType<typeof google.gmail>) {
     const fallback = await gmail.users.messages.list({ userId: "me", maxResults: 100, q: 'in:anywhere ("Condominio Euganeo" OR Euganeo) -in:spam -in:trash' });
     (fallback.data.messages || []).forEach((m) => m.id && ids.add(m.id));
     return [...ids];
+  }
+  if (mittenti.length) {
+    // Per prime, così il tetto di MAX_EMAILS non taglia le più recenti.
+    const recenti = await gmail.users.messages.list({ userId: "me", maxResults: 50, q: `from:{${mittenti.join(" ")}} newer_than:90d` });
+    (recenti.data.messages || []).forEach((m) => m.id && ids.add(m.id));
   }
   for (const labelId of labelIds) {
     let pageToken: string | undefined;
@@ -275,7 +294,8 @@ const MAX_NEW_EXTRACTIONS = 25; // keeps a sync well inside the function time li
 
 async function fetchEmails(auth: ReturnType<typeof oauthClient>, previous: Map<string, SyncedItem>) {
   const gmail = google.gmail({ version: "v1", auth });
-  const messageIds = await listEmailIds(gmail);
+  const nostri = [process.env.GOOGLE_LOGIN_EMAIL_NICOLO, process.env.GOOGLE_LOGIN_EMAIL_JESSICA].map((e) => (e || "").trim().toLowerCase());
+  const messageIds = await listEmailIds(gmail, mittentiAbituali([...previous.values()], nostri));
   let budget = MAX_NEW_EXTRACTIONS;
 
   const fetchOne = async (id: string) => {

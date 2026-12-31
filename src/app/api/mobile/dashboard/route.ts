@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser, unauthorized } from "@/lib/auth";
 import { cleanSnippet } from "@/lib/emailText";
 import { dashboardData, type SyncedItem } from "@/lib/db";
+import { syncGoogle } from "@/lib/google";
 import {
   CONDOMINIO_IBAN,
   communicationsOf,
@@ -15,6 +16,11 @@ import {
 } from "@/lib/view";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+// Il cron passa una volta al giorno: l'app, che qui si collega anche in sottofondo ogni 30 minuti
+// per gli avvisi, deve far rileggere Gmail quando i dati sono vecchi.
+const VECCHI_DOPO_MS = 25 * 60_000;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
@@ -45,7 +51,16 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return unauthorized();
 
-  const { items, lastRun, connected } = await dashboardData();
+  let data = await dashboardData();
+  if (data.connected && (!data.lastRun || Date.now() - new Date(data.lastRun.synced_at).getTime() > VECCHI_DOPO_MS)) {
+    try {
+      await syncGoogle();
+    } catch (error) {
+      console.error("Mobile sync failed", error); // si mostrano i dati salvati
+    }
+    data = await dashboardData();
+  }
+  const { items, lastRun, connected } = data;
   const action = nextActionOf(items);
   const meetings = meetingsOf(items);
 
