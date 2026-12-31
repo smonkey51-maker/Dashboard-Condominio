@@ -1,4 +1,4 @@
-import { extractKeywordDue } from "./deadlines";
+import { extractKeywordDue, fineGiornata } from "./deadlines";
 
 const KEY = /(importo|totale|rata|da versare|da pagare|acconto|saldo|quota|dovut[oa]|versamento|conguaglio|bonifico)/i;
 const MONEY = /(?:€|eur(?:o)?\.?)\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})|\d+(?:,\d{1,2}))|(\d{1,3}(?:\.\d{3})*,\d{2})\s*(?:€|euro\b)/gi;
@@ -19,7 +19,22 @@ export function pickAmount(text: string): { amount: string | null; ambiguous: bo
   return { amount: null, ambiguous: true };
 }
 
+// La «situazione contabile» dell'amministratore: una tabella senza €, con una riga per rata
+// (numero, scadenza, preventivo, da versare, versato). Si segnala la prima rata non ancora coperta.
+export function rataAperta(text: string): { amount: string; due: Date } | null {
+  if (!/situazione contabile/i.test(text)) return null;
+  const cifra = String.raw`(-?\d{1,3}(?:\.\d{3})*,\d{2})`;
+  const riga = new RegExp(String.raw`^\s*\d{1,2}\s+(\d{2})-(\d{2})-(\d{4})\s+${cifra}\s+${cifra}(?:\s+${cifra})?`, "gm");
+  const numero = (s = "0") => Number(s.replace(/\./g, "").replace(",", "."));
+  for (const [, giorno, mese, anno, , daVersare, versato] of text.matchAll(riga)) {
+    const resto = Math.round((numero(daVersare) - numero(versato)) * 100) / 100;
+    if (resto > 0) return { amount: `€ ${resto.toFixed(2).replace(".", ",")}`, due: fineGiornata(+anno, +mese - 1, +giorno) };
+  }
+  return null;
+}
+
 export type Extracted = {
+  tabella?: boolean;             // importo e scadenza presi dalla tabella delle rate: valgono più di oggetto e anteprima
   amount: string | null;
   due: string | null;            // ISO date
   source: "testo email" | "allegato" | null;
@@ -32,6 +47,10 @@ export function extractFromTexts(sources: { label: "testo email" | "allegato"; t
   let due: Date | null = null;
   let source: Extracted["source"] = null;
   let ambiguous = false;
+  for (const s of sources) {
+    const rata = rataAperta(s.text);
+    if (rata) return { amount: rata.amount, due: rata.due.toISOString(), source: s.label, tabella: true, checked_at: new Date().toISOString() };
+  }
   for (const s of sources) {
     const a = pickAmount(s.text);
     if (!amount && a.amount) { amount = a.amount; source = s.label; }

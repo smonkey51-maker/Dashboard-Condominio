@@ -7,13 +7,16 @@ const MONTHS: Record<string, number> = {
   gen: 0, feb: 1, mar: 2, apr: 3, mag: 4, giu: 5, lug: 6, ago: 7, set: 8, sett: 8, ott: 9, nov: 10, dic: 11,
 };
 
+// Fine giornata in Italia: il server è in UTC, e le 23:59 UTC in Italia sono già il giorno dopo.
+export const fineGiornata = (y: number, month: number, day: number) => new Date(Date.UTC(y, month, day, 21, 59, 59));
+
 function build(day: number, month: number, year: number | undefined, sentAt: Date) {
   if (day < 1 || day > 31 || month < 0 || month > 11) return null;
   let y = year ?? sentAt.getFullYear();
   if (y < 100) y += 2000;
-  let date = new Date(y, month, day, 23, 59, 59);
+  let date = fineGiornata(y, month, day);
   // No year given: the due date is the first one on/after the email date.
-  if (year === undefined && date.getTime() < sentAt.getTime() - 7 * 86400000) date = new Date(y + 1, month, day, 23, 59, 59);
+  if (year === undefined && date.getTime() < sentAt.getTime() - 7 * 86400000) date = fineGiornata(y + 1, month, day);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
