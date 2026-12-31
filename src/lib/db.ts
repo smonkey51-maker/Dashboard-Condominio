@@ -26,6 +26,7 @@ export type SyncedItem = {
   attachments?: Attachment[];
   extracted?: Extracted;
   note?: ItemNote;
+  noteRate?: Record<number, ItemNote>; // annotazioni delle singole rate, quando una mail ne porta più d'una
 };
 
 export type SyncRun = {
@@ -97,8 +98,10 @@ export async function dashboardData() {
   }
   const notes = state.notes ?? {};
   const withNotes = state.items.map((i) => {
-    const note = notes[`${i.source}~${i.external_id}`];
-    return note ? { ...i, note } : i;
+    const chiave = `${i.source}~${i.external_id}`;
+    const note = notes[chiave];
+    const noteRate = Object.fromEntries((i.extracted?.voci ?? []).flatMap((r) => (notes[`${chiave}#${r.numero}`] ? [[r.numero, notes[`${chiave}#${r.numero}`]]] : [])));
+    return note || Object.keys(noteRate).length ? { ...i, note, noteRate } : i;
   });
   return {
     items: withNotes.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).slice(0, 100),
@@ -110,7 +113,8 @@ export async function dashboardData() {
 /** Segna una scadenza come pagata o ne fissa la data a mano. `due: null` torna alla data letta dall'email. */
 export async function setNote(key: string, patch: { paid?: boolean; due?: string | null }): Promise<boolean> {
   const state = await loadState();
-  if (!state.items.some((i) => `${i.source}~${i.external_id}` === key)) return false;
+  const voce = key.split("#")[0]; // `#2` indica la rata
+  if (!state.items.some((i) => `${i.source}~${i.external_id}` === voce)) return false;
   const notes = (state.notes ??= {});
   const next: ItemNote = { ...notes[key] };
   if (patch.paid !== undefined) next.paid = patch.paid || undefined;

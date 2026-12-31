@@ -13,8 +13,9 @@ export default async function Dettaglio({ params }: { params: Promise<{ ref: str
   if (!item) notFound();
 
   const kind = kindOf(item);
+  const rata = decodeURIComponent(ref).split("#")[1];
   const title = normalizeTitle(item.title);
-  const payment = kind === "payment" ? paymentsOf(items).find((p) => p.item === item) : undefined;
+  const payment = kind === "payment" ? paymentsOf(items).find((p) => p.item === item && (!rata || p.ref.endsWith(`#${rata}`))) : undefined;
   const meeting = kind === "assembly" ? meetingsOf(items).find((m) => m.item === item) : undefined;
   const sameDay = (a: string, b: string) => a.slice(0, 10) === b.slice(0, 10);
   const duplicates = items.filter((i) => i !== item && i.source === "gmail" && normalizeTitle(i.title) === title && sameDay(i.occurred_at, item.occurred_at)).length;
@@ -48,7 +49,7 @@ export default async function Dettaglio({ params }: { params: Promise<{ ref: str
       <Link href={back[0]} className="back"><IconBack />{back[1]}</Link>
       <div className="detail-head">
         <CategoryIcon kind={kind} />
-        <h1>{title}</h1>
+        <h1>{payment && rata ? payment.title : title}</h1>
       </div>
       <dl className="facts">
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}

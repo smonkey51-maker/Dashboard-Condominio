@@ -104,6 +104,7 @@ export const itemRef = (item: SyncedItem) => encodeURIComponent(`${item.source}~
 export const findItem = (items: SyncedItem[], ref: string) => {
   let decoded = ref;
   try { decoded = decodeURIComponent(ref); } catch { /* keep as is */ }
+  decoded = decoded.split("#")[0];
   return items.find((i) => `${i.source}~${i.external_id}` === decoded);
 };
 
@@ -128,6 +129,7 @@ const DAY = 86400000;
 
 export type Payment = {
   item: SyncedItem;
+  ref: string; // identifica la voce; con più rate nella stessa mail finisce con `#numero`
   title: string;
   amount: string | null;
   amountSource: "oggetto" | "testo email" | "allegato" | null;
@@ -145,10 +147,10 @@ export type Payment = {
 export function paymentsOf(items: SyncedItem[]): Payment[] {
   const now = Date.now();
   const list: Payment[] = items.filter((i) => kindOf(i) === "payment").flatMap((item) => {
-    const rate = item.extracted?.rate;
-    // Una voce per rata aperta. «Pagata» e la data scelta a mano valgono per la prima, quella che scade prima.
-    return (rate?.length ? rate : [undefined]).map((rata, n) => {
-    const note = n === 0 ? item.note : undefined;
+    const voci = item.extracted?.voci;
+    // Una voce per rata, ciascuna con le sue annotazioni.
+    return (voci?.length ? voci : [undefined]).map((rata) => {
+    const note = rata ? item.noteRate?.[rata.numero] : item.note;
     const text = `${item.title} ${item.summary || ""}`;
     const fromSubject = extractAmount(text);
     const found = item.extracted;
@@ -162,7 +164,7 @@ export function paymentsOf(items: SyncedItem[]): Payment[] {
     else if (status === "superata" && ageDays <= 180) section = "superata";
     const amount = rata?.amount ?? fromSubject ?? found?.amount ?? null;
     return {
-      item, title: rata ? `Rata ${rata.numero}` : normalizeTitle(item.title), amount,
+      item, ref: `${item.source}~${item.external_id}${rata ? `#${rata.numero}` : ""}`, title: rata ? `Rata ${rata.numero}` : normalizeTitle(item.title), amount,
       amountSource: fromSubject && !rata ? "oggetto" : found?.amount ? found.source : null,
       amountAmbiguous: !amount && Boolean(found?.ambiguous),
       due, dueManual: Boolean(note?.due), paid: Boolean(note?.paid), rata: Boolean(rata) || isRata(text), status, section,

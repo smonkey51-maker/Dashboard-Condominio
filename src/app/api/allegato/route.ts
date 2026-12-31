@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const index = Number(request.nextUrl.searchParams.get("i") || 0);
   const download = request.nextUrl.searchParams.get("dl") === "1";
   const [source, ...rest] = ref.split("~");
-  const id = rest.join("~");
+  const id = rest.join("~").split("#")[0];
   const state = await loadState();
   const item = state.items.find((i) => i.source === source && i.external_id === id);
   const meta = item?.attachments?.[index];

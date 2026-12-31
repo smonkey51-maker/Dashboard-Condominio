@@ -11,7 +11,7 @@ export const maxDuration = 30;
 export async function GET(request: NextRequest) {
   if (!(await getSessionUser())) return unauthorized();
   const [source, ...rest] = (request.nextUrl.searchParams.get("ref") || "").split("~");
-  const id = rest.join("~");
+  const id = rest.join("~").split("#")[0];
   const state = await loadState();
   const item = state.items.find((i) => i.source === source && i.external_id === id);
   if (!item || source !== "gmail") return NextResponse.json({ sections: [], causale: null });

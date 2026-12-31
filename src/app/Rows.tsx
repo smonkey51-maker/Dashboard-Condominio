@@ -11,9 +11,9 @@ export function CategoryIcon({ kind, send }: { kind: Category | string; send?: b
   return <span className={`row-icon ${kind === "payment" ? "attention" : ""}`}><Icon /></span>;
 }
 
-function Row({ item, kind, className, children, side, send }: { item: Parameters<typeof itemRef>[0]; kind: string; className?: string; children: React.ReactNode; side?: React.ReactNode; send?: boolean }) {
+function Row({ item, rata, kind, className, children, side, send }: { item: Parameters<typeof itemRef>[0]; rata?: string; kind: string; className?: string; children: React.ReactNode; side?: React.ReactNode; send?: boolean }) {
   return (
-    <Link href={`/dettaglio/${itemRef(item)}`} className={`row${className ? ` ${className}` : ""}`}>
+    <Link href={`/dettaglio/${itemRef(item)}${rata ? encodeURIComponent(`#${rata}`) : ""}`} className={`row${className ? ` ${className}` : ""}`}>
       <CategoryIcon kind={kind} send={send} />
       <span className="row-main">{children}</span>
       {side && <span className="row-side">{side}</span>}
@@ -24,7 +24,7 @@ function Row({ item, kind, className, children, side, send }: { item: Parameters
 
 export function PaymentRow({ p }: { p: Payment }) {
   return (
-    <Row item={p.item} kind="payment" className={`${p.status === "superata" || p.section === "storico" ? "muted" : ""}`}
+    <Row item={p.item} rata={p.ref.split("#")[1]} kind="payment" className={`${p.status === "superata" || p.section === "storico" ? "muted" : ""}`}
       side={p.amount ? <span className="amount">{p.amount}</span> : undefined}>
       <span className="row-title">{p.title}</span>
       {p.due && <span className="row-meta">Scadenza {shortDate(p.due)}</span>}

@@ -75,7 +75,7 @@ export async function GET() {
       ? action.kind === "payment"
         ? {
             kind: "payment",
-            ref: decodeURIComponent(itemRef(action.payment.item)),
+            ref: action.payment.ref,
             title: action.payment.title,
             amount: action.payment.amount,
             when: day(action.payment.due),
@@ -96,6 +96,7 @@ export async function GET() {
       : null,
     payments: paymentsOf(items).map((p) => ({
       ...base(p.item),
+      ref: p.ref,
       title: p.title,
       amount: p.amount,
       amountSource: p.amountSource,
