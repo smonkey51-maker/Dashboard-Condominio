@@ -1,5 +1,10 @@
 package app.euganeo
 
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -69,6 +74,26 @@ object Avvisi {
     fun permesso(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Da chiamare in `onResume`: chiede una volta sola di poter avvisare e poi di non essere limitata in
+     * background. Una finestra per volta: chiusa la prima, `onResume` torna e arriva la seconda.
+     */
+    @SuppressLint("BatteryLife")
+    fun chiedi(activity: Activity) {
+        val memoria = activity.getSharedPreferences("sottofondo", Context.MODE_PRIVATE)
+        if (!permesso(activity) && !memoria.getBoolean("notifiche", false)) {
+            memoria.edit().putBoolean("notifiche", true).apply()
+            activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 71)
+            return
+        }
+        if (memoria.getBoolean("batteria", false)) return
+        if (activity.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(activity.packageName)) return
+        memoria.edit().putBoolean("batteria", true).apply()
+        runCatching {
+            activity.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${activity.packageName}")))
+        }
+    }
+
     fun pianifica(ctx: Context) {
         val req = PeriodicWorkRequestBuilder<AvvisiWorker>(30, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -81,6 +106,7 @@ object Avvisi {
 
     private fun canali(nm: NotificationManager) {
         nm.deleteNotificationChannel(CANALE)
+        nm.deleteNotificationChannel("aggiornamenti")
         nm.createNotificationChannel(NotificationChannel(CANALE_COMUNICAZIONI, "Comunicazioni e documenti", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CANALE_SCADENZE, "Scadenze e assemblee", NotificationManager.IMPORTANCE_HIGH))
     }

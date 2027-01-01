@@ -1,7 +1,7 @@
 package app.euganeo
 
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
@@ -38,7 +37,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 
 /**
- * Ingresso a cascata, solo la prima volta: tornando sulla sezione non si ripete sopra lo scorrimento.
+ * Ingresso a cascata come in SELF, solo la prima volta: tornando sulla sezione non si ripete sopra lo scorrimento.
  * Il valore si legge dentro graphicsLayer, così l'animazione non ricompone né rimisura nulla.
  */
 @Composable
@@ -47,11 +46,17 @@ fun Modifier.entra(indice: Int): Modifier {
     val p = remember { Animatable(if (fatto) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (fatto) return@LaunchedEffect
-        delay(indice * 40L)
-        p.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
+        delay(minOf(indice * 60L, 300L))
         fatto = true
+        p.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 180f))
     }
-    return this.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 16.dp.toPx() }
+    return graphicsLayer {
+        val v = p.value
+        alpha = v.coerceIn(0f, 1f)
+        translationY = (1f - v) * 40.dp.toPx()
+        scaleX = 0.96f + 0.04f * v
+        scaleY = scaleX
+    }
 }
 
 /** Anello dell'attesa: si chiude man mano che la data si avvicina, con i giorni che mancano al centro. */

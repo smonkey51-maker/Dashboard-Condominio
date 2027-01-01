@@ -122,14 +122,13 @@ class MainActivity : ComponentActivity() {
         pendingCode = codeOf(intent)
         if (savedInstanceState == null) pendingSezione = intent?.getStringExtra("sezione")
         Avvisi.pianifica(this)
-        Sottofondo.pianifica(this)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent { EuganeoTheme { Surface(Modifier.fillMaxSize()) { Root(pendingCode, pendingSezione, { pendingSezione = null }) { pendingCode = null } } } }
     }
 
     override fun onResume() {
         super.onResume()
-        Sottofondo.chiedi(this)
+        Avvisi.chiedi(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -288,16 +287,12 @@ private fun MainScreen(site: String, session: String?, sezione: String?, consuma
         Tab.entries.firstOrNull { it.name == sezione }?.let { tab = it; detail = null }
         if (sezione != null) consumaSezione()
     }
-    // Controllo a ogni apertura: se Android ha già il permesso di installare, l'aggiornamento parte da solo.
+    // A ogni apertura cerca una build nuova e la propone.
     LaunchedEffect(site) {
         runCatching { withContext(Dispatchers.IO) { Updater.check(site, Updater.installedBuild(context)) } }.onSuccess { update = it }
     }
     update?.let { u ->
-        AggiornamentoAutomatico(u.build) { c ->
-            val file = File(c.cacheDir, "aggiornamenti/${u.apk}")
-            Updater.download(site, u, file)
-            Updater.install(c, file)
-        }
+        PropostaAggiornamento(u.build, { update = null }) { aggiorna(it, site, u) }
     }
 
     // Gesto Indietro predittivo: la pagina segue il dito e si chiude solo se il gesto viene completato.

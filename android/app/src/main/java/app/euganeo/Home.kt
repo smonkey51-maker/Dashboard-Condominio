@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,9 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -200,7 +197,6 @@ private fun SchedaNuove(nuove: List<Entry>, onOpen: (Entry) -> Unit, onTutte: ()
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Profilo(d: Dashboard, site: String, loading: Boolean, onSync: () -> Unit, onLogout: () -> Unit, onChiudi: () -> Unit) {
-    val context = LocalContext.current
     var esco by remember { mutableStateOf(false) }
     if (esco) androidx.compose.material3.AlertDialog(
         onDismissRequest = { esco = false },
@@ -216,8 +212,8 @@ private fun Profilo(d: Dashboard, site: String, loading: Boolean, onSync: () -> 
                 TextButton({ onSync() }, Modifier.heightIn(min = 48.dp), enabled = !loading) { Text(if (loading) "Aggiorno…" else "Aggiorna") }
             }
             AvvisiRiga()
+            SezioneAggiornamento(site)
             NovitaSection(site)
-            Text("Versione ${Updater.installedName(context)}", color = Palette.Muted, fontSize = 13.sp)
             TextButton({ esco = true }, Modifier.heightIn(min = 48.dp)) { Text("Esci dall’account", color = Palette.Error) }
         }
     }
