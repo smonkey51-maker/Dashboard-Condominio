@@ -1,5 +1,6 @@
 package app.euganeo
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -42,7 +43,7 @@ fun NovitaSection(site: String) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton({ aperta = !aperta }, Modifier.heightIn(min = 48.dp)) {
+        TextButton({ aperta = !aperta }, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
             Text(if (aperta) "Nascondi le novità" else "Novità delle versioni", color = Palette.Primary)
         }
         if (aperta) {

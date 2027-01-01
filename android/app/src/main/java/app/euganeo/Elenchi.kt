@@ -84,7 +84,7 @@ fun SceltaBacheca(voci: List<String>, scelta: Int, capi: Pair<() -> Float, () ->
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    voce, Modifier.padding(horizontal = 6.dp), fontWeight = FontWeight.Bold, color = tinta, maxLines = 1, softWrap = false,
+                    voce, Modifier.padding(horizontal = 10.dp), fontWeight = FontWeight.Bold, color = tinta, maxLines = 1, softWrap = false,
                     autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
                 )
             }
@@ -102,7 +102,7 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
     BackHandler(tutto) { tutto = false }
     val scelta = LocalScelta.current
     val intestazione: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (scelta != null) 12.dp else 4.dp)) {
             // In Bacheca i tasti fanno da titolo.
             if (scelta != null) scelta() else Text(titolo, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             if (sottotitolo != null) Text(sottotitolo, fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -118,12 +118,13 @@ private fun Pagina(titolo: String, sottotitolo: String?, pezzi: List<Pezzo>, tes
                 }
             }
             item { Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { testa() } }
-            items(pezzi.size) { Column(Modifier.padding(top = if (it == 0) 0.dp else pezzi[it].stacco)) { pezzi[it].contenuto() } }
+            items(pezzi.size) { Column(Modifier.padding(top = if (it > 0) pezzi[it].stacco else if (pezzi[0].titolo) 12.dp else 0.dp)) { pezzi[it].contenuto() } }
         } else UnaSchermata {
             Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 intestazione()
                 testa()
-                QuantoBasta(pezzi, Modifier.weight(1f).fillMaxWidth()) { VediTutto("Vedi tutto") { tutto = true } }
+                // Il primo titolo sta staccato dai comandi quanto gli altri dalle righe.
+                QuantoBasta(pezzi, Modifier.weight(1f).fillMaxWidth().padding(top = if (pezzi.firstOrNull()?.titolo == true) 12.dp else 0.dp)) { VediTutto("Vedi tutto") { tutto = true } }
             }
         }
     }
@@ -141,7 +142,7 @@ internal fun Modifier.sfumaCima(): Modifier = this
 /** Titolo ed eventuale nota di un gruppo, poi una riga per voce; senza voci mostra `vuoto`, se c'è. */
 private fun sezione(titolo: String?, voci: List<Entry>, vuoto: String? = null, nota: String? = null, riga: @Composable (Entry) -> Unit): List<Pezzo> {
     if (voci.isEmpty() && vuoto == null) return emptyList()
-    val testa = if (titolo == null && nota == null) emptyList() else listOf(Pezzo(titolo = true, stacco = 16.dp) {
+    val testa = if (titolo == null && nota == null) emptyList() else listOf(Pezzo(titolo = true, stacco = 24.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (titolo != null) Text(titolo, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Palette.Primary)
             if (nota != null) Text(nota, fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Muted)
@@ -212,10 +213,10 @@ private fun Bonifico(iban: String) {
         onDispose { finestra?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
     Card {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 10.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("IBAN per il bonifico", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.Muted)
-                TextButton({ mostrato = !mostrato }, Modifier.heightIn(min = 48.dp)) { Text(if (mostrato) "Nascondi" else "Mostra") }
+                TastoTesto(if (mostrato) "Nascondi" else "Mostra") { mostrato = !mostrato }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

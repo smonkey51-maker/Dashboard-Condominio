@@ -1,5 +1,8 @@
 package app.euganeo
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalContext
 import android.provider.Settings
 import androidx.compose.animation.core.AnimationSpec
@@ -149,7 +152,7 @@ fun ListRow(
 ) {
     Row(
         modifier.fillMaxWidth().premibile(onClick).clip(LocalGruppo.current.forma).background(Palette.Card)
-            .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         IconTile(kind)
@@ -158,7 +161,7 @@ fun ListRow(
                 (if (unread) "● " else "") + title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
                 color = if (muted) Palette.Ink.copy(alpha = .72f) else Palette.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            if (!meta.isNullOrBlank()) Text(meta, fontSize = 13.5.sp, color = Palette.Muted)
+            if (!meta.isNullOrBlank()) Text(meta, fontSize = 13.5.sp, lineHeight = 18.sp, color = Palette.Muted)
             if (chip != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 // L'importo si misura per primo: l'etichetta si accorcia se lo spazio non basta.
                 Box(Modifier.weight(1f).padding(end = 8.dp)) { Chip(chip) }
@@ -186,7 +189,7 @@ fun HomeBand(syncText: String, problem: Boolean, onSync: () -> Unit, onProfilo: 
         Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to banda, 0.5f to banda.copy(alpha = 0.85f), 0.85f to Color.Transparent)))
         Row(
             // Il margine in basso tiene le scritte sopra il foglio chiaro, che copre gli ultimi 28 dp.
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 14.dp, bottom = 28.dp),
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 28.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
@@ -352,5 +355,10 @@ private fun VoceGoccia(nome: String, icona: Int, scelta: Boolean, anima: Boolean
         }
     }
 }
+
+/** Un tasto di solo testo che parte dal margine, in riga con quello che ha sopra. */
+@Composable
+fun TastoTesto(testo: String, modifier: Modifier = Modifier, colore: Color = Color.Unspecified, onClick: () -> Unit) =
+    TextButton(onClick, modifier.widthIn(min = 1.dp).heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) { Text(testo, color = colore) }
 
 data class BarItem(val label: String, @DrawableRes val icon: Int, @DrawableRes val activeIcon: Int? = null)
