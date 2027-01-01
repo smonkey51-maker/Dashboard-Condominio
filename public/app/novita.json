@@ -1,5 +1,10 @@
 [
  {
+  "build": 39,
+  "data": "2027-01-01",
+  "testo": "L'app si aggiorna da sola, anche senza aprirla; luce lungo i bordi nella scheda principale"
+ },
+ {
   "build": 38,
   "data": "2027-01-01",
   "testo": "Distanze e titoli più ordinati in tutte le schermate"
