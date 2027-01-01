@@ -1,5 +1,10 @@
 [
  {
+  "build": 38,
+  "data": "2027-01-01",
+  "testo": "Distanze e titoli più ordinati in tutte le schermate"
+ },
+ {
   "build": 37,
   "data": "2027-01-01",
   "testo": "Aggiornamenti come in LazyGymbro e schede a cascata come in SELF"
