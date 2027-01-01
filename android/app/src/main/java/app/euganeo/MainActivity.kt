@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        AggiornaDaSola.avvia(this)
         pendingCode = codeOf(intent)
         if (savedInstanceState == null) pendingSezione = intent?.getStringExtra("sezione")
         Avvisi.pianifica(this)
