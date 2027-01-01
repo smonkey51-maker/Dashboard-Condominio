@@ -84,8 +84,8 @@ fun SceltaBacheca(voci: List<String>, scelta: Int, capi: Pair<() -> Float, () ->
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    voce, Modifier.padding(horizontal = 10.dp), fontWeight = FontWeight.Bold, color = tinta, maxLines = 1, softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
+                    voce, Modifier.padding(horizontal = 8.dp), fontWeight = FontWeight.Bold, color = tinta, maxLines = 1, softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
                 )
             }
         }
