@@ -66,12 +66,12 @@ fun Scheda(e: Entry, d: Dashboard?) {
         e.date?.let { add((if (calendario) "Data" else "Email ricevuta il") to day(it)) }
         if (pagamento) {
             add("Stato" to e.label)
-            add("Scadenza" to (e.due?.let { day(it) + if (e.dueManual) " (scelta da te)" else "" } ?: "Da verificare: nessuna data nel testo"))
+            add("Scadenza" to (e.due?.let { day(it) + if (e.dueManual) " (scelta da te)" else "" } ?: "Non c’è nel testo: tocca «Imposta la scadenza»"))
             val da = when (e.amountSource) { "allegato" -> "dall’allegato"; "testo email" -> "dal testo dell’email"; else -> "dall’oggetto o dall’anteprima" }
             add("Importo" to (e.amount?.let { "$it (letto $da, da confermare)" }
                 ?: if (e.amountAmbiguous) "Più importi nel testo: controlla l’originale" else "Non indicato"))
         }
-        if (assemblea) add("Data assemblea" to if (e.whenKnown) day(e.due, e.hasTime) else "Da verificare: nessuna data nel testo")
+        if (assemblea) add("Data assemblea" to if (e.whenKnown) day(e.due, e.hasTime) else "Non c’è nel testo: leggi l’originale")
         e.sender?.let { add("Mittente" to it) }
         if (e.attachments.isNotEmpty()) add("Allegati" to "${e.attachments.size}")
     }

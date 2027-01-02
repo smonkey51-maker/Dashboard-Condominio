@@ -130,7 +130,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
                     Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.Card)
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(if (p.senzaImporto > 0) "Importo da controllare" else "Niente da pagare", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary)
+                Text(if (p.senzaImporto > 0) "Manca l’importo: apri e controlla" else "Niente da pagare", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Palette.Primary)
             }
         } else {
             Text("Da pagare", fontSize = 15.sp, color = Palette.Muted)
@@ -138,7 +138,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
                 Column(Modifier.weight(1f)) {
                     Text(euro(p.totale), lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, style = Tabellari, autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 46.sp, stepSize = 1.sp))
                     Text(
-                        (prima.due?.let { "entro il ${day(it)}" } ?: "scadenza da verificare") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
+                        (prima.due?.let { "entro il ${day(it)}" } ?: "manca la data: aprila e impostala") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
                         color = Palette.Ink, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
                     )
                 }
@@ -158,7 +158,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
             }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 56.dp), shape = CircleShape) { Text("Copia IBAN per pagare", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
         if (p.superate > 0) Text(
-            if (p.superate == 1) "1 scadenza da controllare" else "${p.superate} scadenze da controllare",
+            if (p.superate == 1) "1 scadenza è passata: l’hai pagata?" else "${p.superate} scadenze sono passate: le hai pagate?",
             fontSize = 14.sp, color = Palette.Terracotta, modifier = Modifier.clickable(onClick = onTutti).heightIn(min = 32.dp).padding(top = 6.dp),
         )
     }
