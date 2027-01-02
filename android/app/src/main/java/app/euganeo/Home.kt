@@ -138,9 +138,10 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
                 Column(Modifier.weight(1f)) {
                     Text(euro(p.totale), lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, style = Tabellari, autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 46.sp, stepSize = 1.sp))
                     Text(
-                        (prima.due?.let { "entro il ${day(it)}" } ?: "manca la data: aprila e impostala") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
+                        (prima.due?.let { "entro il ${day(it)}" } ?: "manca la data: aprila e impostala"),
                         fontSize = 15.sp, color = Palette.Ink, maxLines = 2,
                     )
+                    if (p.voci.size > 1) Text("${p.voci.size} pagamenti", fontSize = 13.sp, color = Palette.Muted)
                 }
                 if (giorni != null) {
                     val percorso = d.next?.takeIf { it.ref == prima.ref }?.progress?.let { it / 100f } ?: (1f - giorni / 90f)
