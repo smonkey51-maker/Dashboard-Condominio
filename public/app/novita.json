@@ -1,5 +1,10 @@
 [
  {
+  "build": 40,
+  "data": "2027-01-02",
+  "testo": "Scadenze passate o senza data: l'app dice cosa fare"
+ },
+ {
   "build": 39,
   "data": "2027-01-01",
   "testo": "L'app si aggiorna da sola, anche senza aprirla; luce lungo i bordi nella scheda principale"
