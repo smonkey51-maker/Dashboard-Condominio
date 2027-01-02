@@ -139,7 +139,7 @@ private fun SchedaPagare(d: Dashboard, onOpen: (Entry) -> Unit, onTutti: () -> U
                     Text(euro(p.totale), lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Primary, maxLines = 1, softWrap = false, style = Tabellari, autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 46.sp, stepSize = 1.sp))
                     Text(
                         (prima.due?.let { "entro il ${day(it)}" } ?: "manca la data: aprila e impostala") + if (p.voci.size > 1) " · ${p.voci.size} voci" else "",
-                        color = Palette.Ink, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
+                        fontSize = 15.sp, color = Palette.Ink, maxLines = 2,
                     )
                 }
                 if (giorni != null) {
