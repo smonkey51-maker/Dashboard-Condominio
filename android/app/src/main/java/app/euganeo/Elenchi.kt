@@ -267,7 +267,7 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
     var solo by rememberSaveable { mutableStateOf(false) }
     val tutti = d.payments
     val sottotitolo = if (tutti.isEmpty()) "Nessuna scadenza rilevata" else listOf(
-        tutti.count { it.section == "arrivo" } to "in arrivo", tutti.count { it.section == "superata" } to "da controllare",
+        tutti.count { it.section == "arrivo" } to "in arrivo", tutti.count { it.section == "superata" } to "con data passata",
         tutti.count { it.section == "storico" } to "nello storico",
     ).filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" }
     // Il filtro serve solo se c'è anche altro da nascondere.
@@ -275,7 +275,7 @@ fun Pagamenti(d: Dashboard, onOpen: (Entry) -> Unit) {
     val visibili = if (solo && filtrabile) tutti.filter(::daPagare) else tutti
     val riga: @Composable (Entry) -> Unit = { e -> Rata(e) { onOpen(e) } }
     val pezzi = sezione("In arrivo", visibili.filter { it.section == "arrivo" }, if (tutti.isEmpty()) null else "Nessuna scadenza in arrivo.", riga = riga) +
-        sezione("Scadenza superata", visibili.filter { it.section == "superata" }, nota = "Data passata: controlla l’estratto conto.", riga = riga) +
+        sezione("Scadenza superata", visibili.filter { it.section == "superata" }, nota = "Se hai già pagato, apri la voce e tocca «Segna come pagato».", riga = riga) +
         sezione("Storico", visibili.filter { it.section == "storico" }, riga = riga)
     Pagina("Pagamenti", sottotitolo, pezzi) {
         if (d.iban.isNotBlank()) Bonifico(d.iban)
@@ -293,7 +293,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
     val verbali = d.documents.filter { it.subject.orEmpty().contains("verbale", true) || it.title.contains("verbale", true) }
     val quando = { e: Entry -> if (e.whenKnown) day(e.due, e.hasTime) else "Ricevuto il ${short(e.date)}" }
     val riga: @Composable (Entry) -> Unit = { e ->
-        ListRow(Kind.Meeting, e.title, listOfNotNull(quando(e), e.location).joinToString(" · "), { onOpen(e) }, muted = e.past, chip = if (e.whenKnown) null else "Da verificare")
+        ListRow(Kind.Meeting, e.title, listOfNotNull(quando(e), e.location).joinToString(" · "), { onOpen(e) }, muted = e.past, chip = if (e.whenKnown) null else "Data da controllare")
     }
     val sottotitolo = (if (prossime.isEmpty()) "Nessuna assemblea in programma" else "${prossime.size} in programma") +
         if (storico.isEmpty()) "" else " · ${storico.size} nello storico"
@@ -306,7 +306,7 @@ fun Assemblee(d: Dashboard, onOpen: (Entry) -> Unit) {
                         Text("Prossima assemblea", fontSize = 13.5.sp, color = Palette.Muted)
                         Text(quando(e), fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
                         Text(listOfNotNull(e.title, e.location).joinToString(" · "), fontSize = 14.sp, lineHeight = 20.sp, color = Palette.Muted)
-                        if (!e.whenKnown) Chip("Da verificare")
+                        if (!e.whenKnown) Chip("Data da controllare")
                     }
                 }
             }
